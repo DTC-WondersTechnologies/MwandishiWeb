@@ -6,7 +6,7 @@ import SoonModal, { FeedbackModal } from './Modal.jsx';
 import { useLang } from '../context.jsx';
 import { clearUser } from '../lib/store.js';
 
-export default function Layout() {
+export default function Layout({ variant }) {
   const [collapsed, setCollapsed] = React.useState(false);
   const [mobileShow, setMobileShow] = React.useState(false);
   const [soonOpen, setSoonOpen] = React.useState(false);
@@ -33,6 +33,7 @@ export default function Layout() {
         onOpenSoon={() => { closeMobile(); setSoonOpen(true); }}
         onFeedback={() => { closeMobile(); setFeedbackOpen(true); }}
         onLogout={logout}
+        variant={variant}
       />
       <main id="content" className={`content pt-10 pb-2${collapsed ? ' full' : ''}`} key={location.pathname}>
         <div className="container-fluid">

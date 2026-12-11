@@ -109,6 +109,50 @@ export default function Sidebar({ collapsed, mobileShow, onNavigate, onOpenSoon,
       </aside>
     );
   }
+  if (variant === 'studio') {
+    return (
+      <aside id="sidebar" className={`sidebar${collapsed ? ' collapsed' : ''}${mobileShow ? ' mobile-show' : ''}`}>
+        <div className="logo-area">
+          <NavLink to="/studio" className="d-inline-flex" onClick={onNavigate}>
+            <img src={logoUrl} alt="" width="24" />
+            <span className="logo-text ms-2 fw-bold text-primary">Mwandishi</span>
+          </NavLink>
+        </div>
+        <ul className="nav flex-column">
+          <CategoryItem
+            to="/studio"
+            icon="ti-layout-grid"
+            label={t('studio.title')}
+            onNavigate={onNavigate}
+            match={(loc) => loc.pathname === '/studio' && !loc.search.includes('cat=')}
+          />
+          <li className="px-4 py-2"><small className="nav-text">{t('studio.category')}</small></li>
+          <PdfCategoryItem collapsed={collapsed} onNavigate={onNavigate} />
+          <CategoryItem
+            to="/studio?cat=ocr"
+            icon="ti-scan"
+            label={t('studio.catOcr')}
+            onNavigate={onNavigate}
+            match={(loc) => loc.pathname === '/studio' && loc.search.includes('cat=ocr')}
+          />
+          <li className="mt-2 pt-2 border-top">
+            <NavLink to="/" end onClick={onNavigate} className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
+              <i className="ti ti-home"></i>
+              <span className="nav-text">{t('nav.home')}</span>
+            </NavLink>
+          </li>
+          <li>
+            <a className="nav-link" href="#" onClick={(e) => { e.preventDefault(); onFeedback(); }}>
+              <i className="ti ti-star"></i>
+              <span className="nav-text">{t('nav.feedback') || 'Give Feedback'}</span>
+            </a>
+          </li>
+        </ul>
+      </aside>
+    );
+  }
+
+  // Default: CV dashboard navigation (pre-Studio).
   return (
     <aside id="sidebar" className={`sidebar${collapsed ? ' collapsed' : ''}${mobileShow ? ' mobile-show' : ''}`}>
       <div className="logo-area">
@@ -118,22 +162,12 @@ export default function Sidebar({ collapsed, mobileShow, onNavigate, onOpenSoon,
         </NavLink>
       </div>
       <ul className="nav flex-column">
-        <CategoryItem
-          to="/studio"
-          icon="ti-layout-grid"
-          label={t('studio.title')}
-          onNavigate={onNavigate}
-          match={(loc) => loc.pathname === '/studio' && !loc.search.includes('cat=')}
-        />
-        <li className="px-4 py-2"><small className="nav-text">{t('studio.category')}</small></li>
-        <PdfCategoryItem collapsed={collapsed} onNavigate={onNavigate} />
-        <CategoryItem
-          to="/studio?cat=ocr"
-          icon="ti-scan"
-          label={t('studio.catOcr')}
-          onNavigate={onNavigate}
-          match={(loc) => loc.pathname === '/studio' && loc.search.includes('cat=ocr')}
-        />
+        <li className="px-4 py-2"><small className="nav-text">Mwandishi</small></li>
+        <Item to="/dashboard" icon="ti-layout-dashboard" labelKey="nav.dashboard" fallback="Dashboard" onNavigate={onNavigate} />
+        <Item to="/templates" icon="ti-layout-grid" labelKey="nav.templates" fallback="Templates" onNavigate={onNavigate} />
+        <Item to="/pricing" icon="ti-coin" labelKey="nav.pricing" fallback="Pricing" onNavigate={onNavigate} />
+        <li className="px-4 pt-4 pb-2"><small className="nav-text">{t('nav.account')}</small></li>
+        <Item to="/account" icon="ti-user-circle" labelKey="nav.myaccount" fallback="My Account" onNavigate={onNavigate} />
         <li className="mt-2 pt-2 border-top">
           <NavLink to="/" end onClick={onNavigate} className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
             <i className="ti ti-home"></i>

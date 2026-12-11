@@ -28,11 +28,10 @@ export default function App() {
           <Route path="/pricing" element={<Pricing />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/terms" element={<Terms />} />
+
+          {/* CV dashboard — original app navigation. */}
           <Route element={<Layout />}>
             <Route path="/dashboard" element={<Dashboard />} />
-            {/* Utility studio — shares the app chrome with the dashboard. */}
-            <Route path="/studio" element={<Studio />} />
-            <Route path="/studio/pdf/:tool" element={<StudioPdfTool />} />
             {/* Old entry point, kept working for existing bookmarks. */}
             <Route path="/my-cvs" element={<Navigate to="/dashboard" replace />} />
             <Route path="/templates" element={<Templates />} />
@@ -41,6 +40,12 @@ export default function App() {
             <Route path="/new-cv" element={<Builder key="choose" />} />
             <Route path="/cover-letters" element={<Letters />} />
             <Route path="/account" element={<Account />} />
+          </Route>
+
+          {/* Studio dashboard — its own navigation. */}
+          <Route element={<Layout variant="studio" />}>
+            <Route path="/studio" element={<Studio />} />
+            <Route path="/studio/pdf/:tool" element={<StudioPdfTool />} />
           </Route>
           <Route element={<AdminLayout />}>
             {/* Admin inbox — direct URL only, deliberately no sidebar link. */}
