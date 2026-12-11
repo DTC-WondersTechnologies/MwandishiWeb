@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useLang } from '../context.jsx';
+import WatermarkTool from './studio/WatermarkTool.jsx';
 
 // Placeholder pages for the PDF tool endpoints listed in the sidebar. Each
 // route already exists so the navigation is real; the tool UI lands here later.
@@ -13,6 +14,9 @@ const TOOLS = {
 export default function StudioPdfTool() {
   const { t } = useLang();
   const { pathname } = useLocation();
+
+  if (pathname === '/studio/pdf/watermark') return <WatermarkTool />;
+
   const tool = TOOLS[pathname] || { icon: 'ti-file-type-pdf', titleKey: 'studio.catPdf' };
 
   return (

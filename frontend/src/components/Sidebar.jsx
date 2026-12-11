@@ -118,6 +118,13 @@ export default function Sidebar({ collapsed, mobileShow, onNavigate, onOpenSoon,
         </NavLink>
       </div>
       <ul className="nav flex-column">
+        <CategoryItem
+          to="/studio"
+          icon="ti-layout-grid"
+          label={t('studio.title')}
+          onNavigate={onNavigate}
+          match={(loc) => loc.pathname === '/studio' && !loc.search.includes('cat=')}
+        />
         <li className="px-4 py-2"><small className="nav-text">{t('studio.category')}</small></li>
         <PdfCategoryItem collapsed={collapsed} onNavigate={onNavigate} />
         <CategoryItem

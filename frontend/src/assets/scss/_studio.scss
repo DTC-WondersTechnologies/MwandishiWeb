@@ -1,0 +1,376 @@
+// Mwandishi Studio — PDF utility workspace.
+
+.studio-choice {
+	display: flex;
+	align-items: center;
+	gap: 1rem;
+	width: 100%;
+	height: 100%;
+	padding: 1.5rem;
+	text-align: left;
+	color: inherit;
+	background: var(--bs-body-bg);
+	border: 1px solid var(--bs-border-color);
+	border-radius: 8px;
+	transition: border-color .15s ease;
+
+	&:hover,
+	&:focus-visible {
+		border-color: var(--bs-primary);
+		outline: none;
+	}
+}
+
+.studio-choice-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	width: 48px;
+	height: 48px;
+	font-size: 24px;
+	color: var(--bs-primary);
+	background: rgba(var(--bs-primary-rgb), .1);
+	border-radius: 12px;
+}
+
+.studio-choice-text {
+	display: flex;
+	flex-direction: column;
+	gap: .2rem;
+
+	strong { font-size: 1.05rem; }
+	small { color: var(--bs-secondary-color); }
+}
+
+.studio-choice-arrow {
+	margin-left: auto;
+	color: var(--bs-secondary-color);
+}
+
+// -- drop zone -------------------------------------------------------------
+.studio-drop {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: .35rem;
+	padding: 2.5rem 1.5rem;
+	text-align: center;
+	color: var(--bs-secondary-color);
+	cursor: pointer;
+	background: var(--bs-tertiary-bg);
+	border: 2px dashed var(--bs-border-color);
+	border-radius: 14px;
+	transition: border-color .15s ease, background-color .15s ease;
+
+	.ti {
+		font-size: 2rem;
+		color: var(--bs-primary);
+	}
+
+	strong { color: var(--bs-emphasis-color); }
+	span { font-size: .85rem; }
+
+	&:hover,
+	&:focus-visible,
+	&.is-over {
+		background: rgba(var(--bs-primary-rgb), .06);
+		border-color: var(--bs-primary);
+		outline: none;
+	}
+
+	&.is-disabled {
+		cursor: progress;
+		opacity: .65;
+	}
+}
+
+.studio-drop-compact {
+	padding: 1.25rem 1rem;
+
+	.ti { font-size: 1.5rem; }
+}
+
+// -- toolbar ---------------------------------------------------------------
+.studio-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: .75rem;
+	padding: .75rem 1rem;
+	margin-bottom: 1rem;
+	background: var(--bs-tertiary-bg);
+	border: 1px solid var(--bs-border-color);
+	border-radius: 12px;
+}
+
+// -- side panel ------------------------------------------------------------
+.studio-panel {
+	overflow: hidden;
+	background: var(--bs-body-bg);
+	border: 1px solid var(--bs-border-color);
+	border-radius: 14px;
+}
+
+.studio-panel-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: .5rem;
+	padding: .75rem 1rem;
+	background: var(--bs-tertiary-bg);
+	border-bottom: 1px solid var(--bs-border-color);
+}
+
+.studio-panel-foot {
+	padding: 1rem;
+	border-top: 1px solid var(--bs-border-color);
+}
+
+.studio-empty {
+	padding: 1.5rem 1rem;
+	font-size: .9rem;
+	color: var(--bs-secondary-color);
+	text-align: center;
+}
+
+// -- detection candidates --------------------------------------------------
+.studio-candidate-list {
+	max-height: 22rem;
+	padding: 0;
+	margin: 0;
+	overflow: auto;
+	list-style: none;
+
+	> li + li { border-top: 1px solid var(--bs-border-color); }
+}
+
+.studio-candidate-row {
+	display: flex;
+	gap: .6rem;
+	padding: .65rem 1rem;
+	margin: 0;
+	cursor: pointer;
+
+	&:hover { background: var(--bs-tertiary-bg); }
+}
+
+.studio-confidence {
+	margin-left: auto;
+	font-size: .72rem;
+	color: var(--bs-secondary-color);
+}
+
+// -- image lists -----------------------------------------------------------
+.studio-image-list {
+	max-height: 12rem;
+	padding: 0;
+	margin: 0;
+	overflow: auto;
+	list-style: none;
+
+	li {
+		display: flex;
+		align-items: center;
+		gap: .5rem;
+		padding: .5rem 1rem;
+		border-bottom: 1px solid var(--bs-border-color);
+	}
+
+	img {
+		width: 34px;
+		height: 34px;
+		object-fit: contain;
+		background: #fff;
+		border: 1px solid var(--bs-border-color);
+		border-radius: 4px;
+	}
+}
+
+.studio-placement-list {
+	max-height: 14rem;
+	padding: 0;
+	margin: 0;
+	overflow: auto;
+	list-style: none;
+
+	li {
+		display: flex;
+		align-items: center;
+		gap: .25rem;
+		padding: .25rem .5rem;
+	}
+
+	img {
+		width: 26px;
+		height: 26px;
+		object-fit: contain;
+	}
+}
+
+.studio-placement-row {
+	display: flex;
+	flex-grow: 1;
+	align-items: center;
+	gap: .5rem;
+	min-width: 0;
+	padding: .35rem .5rem;
+	color: inherit;
+	background: transparent;
+	border: 1px solid transparent;
+	border-radius: 8px;
+
+	&:hover { background: var(--bs-tertiary-bg); }
+
+	&.is-selected {
+		background: rgba(var(--bs-primary-rgb), .08);
+		border-color: var(--bs-primary);
+	}
+}
+
+// -- PDF viewer ------------------------------------------------------------
+.studio-viewer {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 1.25rem;
+	max-height: calc(100vh - 12rem);
+	padding: 1rem;
+	overflow: auto;
+	background: var(--bs-tertiary-bg);
+	border: 1px solid var(--bs-border-color);
+	border-radius: 14px;
+}
+
+.studio-page-wrap {
+	position: relative;
+	flex-shrink: 0;
+}
+
+.studio-page-label {
+	position: absolute;
+	top: -.65rem;
+	left: .5rem;
+	z-index: 2;
+	padding: 0 .45rem;
+	font-size: .7rem;
+	color: var(--bs-secondary-color);
+	background: var(--bs-body-bg);
+	border: 1px solid var(--bs-border-color);
+	border-radius: 999px;
+}
+
+.studio-page {
+	position: relative;
+	background: #fff;
+	box-shadow: 0 4px 18px rgba(0, 0, 0, .12);
+
+	&.is-over {
+		outline: 3px dashed var(--bs-primary);
+		outline-offset: 2px;
+	}
+}
+
+.studio-page-canvas { display: block; }
+
+.studio-page-overlay {
+	position: absolute;
+	inset: 0;
+}
+
+.studio-candidate {
+	position: absolute;
+	padding: 0;
+	cursor: pointer;
+	background: rgba(var(--bs-warning-rgb), .18);
+	border: 2px solid rgba(var(--bs-warning-rgb), .9);
+	border-radius: 4px;
+
+	&.is-static {
+		cursor: default;
+		pointer-events: none;
+	}
+
+	span {
+		position: absolute;
+		top: 0;
+		left: 0;
+		max-width: 16rem;
+		padding: 0 .25rem;
+		overflow: hidden;
+		font-size: .65rem;
+		color: #000;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		background: var(--bs-warning);
+		border-radius: 3px;
+		transform: translateY(-100%);
+	}
+
+	&.is-selected {
+		background: rgba(var(--bs-danger-rgb), .18);
+		border-color: var(--bs-danger);
+
+		span {
+			color: #fff;
+			background: var(--bs-danger);
+		}
+	}
+}
+
+.studio-placement {
+	position: absolute;
+	touch-action: none;
+	cursor: move;
+	border: 1px dashed rgba(var(--bs-primary-rgb), .8);
+
+	img {
+		display: block;
+		width: 100%;
+		height: 100%;
+		pointer-events: none;
+		object-fit: contain;
+		user-select: none;
+	}
+
+	&.is-selected {
+		border: 2px solid var(--bs-primary);
+		box-shadow: 0 0 0 2px rgba(var(--bs-primary-rgb), .2);
+	}
+}
+
+.studio-placement-delete {
+	position: absolute;
+	top: -.6rem;
+	right: -.6rem;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 1.4rem;
+	height: 1.4rem;
+	padding: 0;
+	font-size: .8rem;
+	color: #fff;
+	cursor: pointer;
+	background: var(--bs-danger);
+	border: 0;
+	border-radius: 50%;
+}
+
+.studio-placement-resize {
+	position: absolute;
+	right: -.4rem;
+	bottom: -.4rem;
+	width: .9rem;
+	height: .9rem;
+	cursor: nwse-resize;
+	background: var(--bs-primary);
+	border: 2px solid #fff;
+	border-radius: 2px;
+}
+
+@media (max-width: 991.98px) {
+	.studio-viewer { max-height: none; }
+}

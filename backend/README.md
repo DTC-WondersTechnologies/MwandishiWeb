@@ -32,6 +32,15 @@ Needs system Chrome (PDF, via Playwright + `CHROME_PATH`, default
   — public inbox, one JSON object per line in `backend/data/feedback.jsonl`
 - `GET /api/feedback?min_rating=&limit=` → `{ ok, count, items }` — needs the
   `ADMIN_KEY` env passcode as `X-Admin-Key` header; fails closed without it
+- `POST /api/studio/pdf/watermark/scan` (multipart `file`) →
+  `{ ok, pageCount, candidates:[{ id, pageIndex, kind, text, bbox, score, xref? }] }`
+  — PyMuPDF reads text spans, watermark/stamp/free-text annotations and image
+  layers; `bbox` is normalised 0–1 with a top-left origin, matching the viewer
+- `POST /api/studio/pdf/watermark/remove` (multipart `file`, `candidates` JSON)
+  → cleaned `application/pdf` — deletes annotations, redacts text spans and
+  clears image layers without painting white boxes
+- `POST /api/studio/pdf/watermark/add` (multipart `file`, `placements` JSON,
+  repeated `images` PNG files named `<imageId>.png`) → stamped PDF
 
 `html` = CV sheet inner HTML, `css` = export stylesheet. The frontend sends
 exactly what it renders, so files match the website by construction.

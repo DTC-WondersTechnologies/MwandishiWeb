@@ -37,22 +37,26 @@ export default function Layout() {
       <main id="content" className={`content pt-10 pb-2${collapsed ? ' full' : ''}`} key={location.pathname}>
         <div className="container-fluid">
           <Outlet />
-          <div className="row">
-            <div className="col-12">
-              <footer className="text-center py-2 mt-2 text-secondary border-top">
-                <div className="d-flex justify-content-center align-items-center gap-3 mb-1 small">
-                  <Link to="/pricing" className="text-secondary text-decoration-none">{t('nav.pricing')}</Link>
-                  <span>·</span>
-                  <Link to="/templates" className="text-secondary text-decoration-none">{t('nav.templates')}</Link>
-                  <span>·</span>
-                  <Link to="/privacy" className="text-secondary text-decoration-none">{t('lp.fPrivacy')}</Link>
-                  <span>·</span>
-                  <Link to="/terms" className="text-secondary text-decoration-none">{t('lp.fTerms')}</Link>
-                </div>
-                <p className="mb-0 small">Copyright © 2026 Mwandishi. {t('lp.fTag')} </p>
-              </footer>
+          {/* Studio is a focused tools workspace; the marketing footer just adds
+              noise at the bottom of the canvas. */}
+          {!location.pathname.startsWith('/studio/pdf') && location.pathname.replace(/\/+$/, '') !== '/studio' ? (
+            <div className="row">
+              <div className="col-12">
+                <footer className="text-center py-2 mt-2 text-secondary border-top">
+                  <div className="d-flex justify-content-center align-items-center gap-3 mb-1 small">
+                    <Link to="/pricing" className="text-secondary text-decoration-none">{t('nav.pricing')}</Link>
+                    <span>·</span>
+                    <Link to="/templates" className="text-secondary text-decoration-none">{t('nav.templates')}</Link>
+                    <span>·</span>
+                    <Link to="/privacy" className="text-secondary text-decoration-none">{t('lp.fPrivacy')}</Link>
+                    <span>·</span>
+                    <Link to="/terms" className="text-secondary text-decoration-none">{t('lp.fTerms')}</Link>
+                  </div>
+                  <p className="mb-0 small">Copyright © 2026 Mwandishi. {t('lp.fTag')} </p>
+                </footer>
+              </div>
             </div>
-          </div>
+          ) : null}
         </div>
       </main>
       <SoonModal open={soonOpen} onClose={() => setSoonOpen(false)} t={t} />

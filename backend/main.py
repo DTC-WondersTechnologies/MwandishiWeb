@@ -5,6 +5,9 @@ POST /api/export/docx { data, theme, template, filename } -> .docx
                         { html, css, filename }            -> .docx (legacy fallback)
 POST /api/feedback { rating, improvement, problem, page } -> { ok, id }
 GET  /api/feedback (X-Admin-Key) ?min_rating=&limit=      -> { ok, count, items }
+POST /api/studio/pdf/watermark/scan  (file)               -> { ok, pageCount, candidates }
+POST /api/studio/pdf/watermark/remove (file, candidates)  -> cleaned PDF
+POST /api/studio/pdf/watermark/add   (file, placements, images) -> stamped PDF
 GET  /api/health -> { ok, pdf, docx, ai }
 
 PDF renders the exact HTML/CSS the site shows via headless Chrome, because CSS
@@ -45,13 +48,15 @@ import uuid
 import sys
 from pathlib import Path
 
-from fastapi import FastAPI, Header, HTTPException, Query, Request
+from fastapi import FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from playwright.async_api import async_playwright
+from starlette.concurrency import run_in_threadpool
 
 import payments
+import watermark
 
 PORT = int(os.environ.get("PORT", "8000"))
 
@@ -270,6 +275,72 @@ async def health():
         "aiFallback": bool(CF_API_TOKEN and CF_ACCOUNT_ID),
         "pdfError": pdf_error,
     }
+
+
+PDF_MAX_BYTES = 25 * 1024 * 1024
+PNG_MAX_BYTES = 10 * 1024 * 1024
+
+
+async def _read_pdf_upload(file: UploadFile) -> bytes:
+    data = await file.read(PDF_MAX_BYTES + 1)
+    if len(data) > PDF_MAX_BYTES:
+        raise HTTPException(413, "This PDF is larger than 25 MB.")
+    if not data:
+        raise HTTPException(400, "Empty PDF.")
+    return data
+
+
+@app.post("/api/studio/pdf/watermark/scan")
+async def studio_watermark_scan(file: UploadFile = File(...)):
+    data = await _read_pdf_upload(file)
+    try:
+        result = await run_in_threadpool(watermark.scan_pdf, data)
+    except watermark.WatermarkError as e:
+        raise HTTPException(e.status, e.message)
+    log.info("watermark scan pages=%d candidates=%d", result["pageCount"], len(result["candidates"]))
+    return {"ok": True, **result}
+
+
+@app.post("/api/studio/pdf/watermark/remove")
+async def studio_watermark_remove(file: UploadFile = File(...), candidates: str = Form(...)):
+    data = await _read_pdf_upload(file)
+    try:
+        blob = await run_in_threadpool(watermark.remove_pdf, data, candidates)
+    except watermark.WatermarkError as e:
+        raise HTTPException(e.status, e.message)
+    stem = (file.filename or "document").rsplit(".", 1)[0]
+    log.info("watermark remove in=%d out=%d", len(data), len(blob))
+    return Response(
+        content=blob,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{safe_name(stem + "-cleaned", ".pdf")}"'},
+    )
+
+
+@app.post("/api/studio/pdf/watermark/add")
+async def studio_watermark_add(
+    file: UploadFile = File(...),
+    placements: str = Form(...),
+    images: list[UploadFile] = File(default=[]),
+):
+    data = await _read_pdf_upload(file)
+    image_map: dict[str, bytes] = {}
+    for upload in images:
+        blob = await upload.read(PNG_MAX_BYTES + 1)
+        if len(blob) > PNG_MAX_BYTES:
+            raise HTTPException(413, "A PNG is larger than 10 MB.")
+        image_map[Path(upload.filename or "").stem] = blob
+    try:
+        out = await run_in_threadpool(watermark.add_pdf, data, placements, image_map)
+    except watermark.WatermarkError as e:
+        raise HTTPException(e.status, e.message)
+    stem = (file.filename or "document").rsplit(".", 1)[0]
+    log.info("watermark add in=%d out=%d images=%d", len(data), len(out), len(image_map))
+    return Response(
+        content=out,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{safe_name(stem + "-watermarked", ".pdf")}"'},
+    )
 
 
 @app.post("/api/export/pdf")
