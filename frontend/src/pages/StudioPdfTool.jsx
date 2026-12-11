@@ -1,0 +1,74 @@
+import React from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { useLang } from '../context.jsx';
+
+// Placeholder pages for the PDF tool endpoints listed in the sidebar. Each
+// route already exists so the navigation is real; the tool UI lands here later.
+const TOOLS = {
+  '/studio/pdf/watermark': { icon: 'ti-droplet', titleKey: 'studio.watermarkTitle' },
+  '/studio/pdf/convert': { icon: 'ti-photo', titleKey: 'studio.imageTitle' },
+  '/studio/pdf/compress': { icon: 'ti-arrows-minimize', titleKey: 'studio.compressTitle' },
+};
+
+export default function StudioPdfTool() {
+  const { t } = useLang();
+  const { pathname } = useLocation();
+  const tool = TOOLS[pathname] || { icon: 'ti-file-type-pdf', titleKey: 'studio.catPdf' };
+
+  return (
+    <React.Fragment>
+      <div className="row">
+        <div className="col-12">
+          <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3 mb-4">
+            <div>
+              <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
+                <i className={`ti ${tool.icon} fs-4 text-primary`}></i>
+                <h1 className="fs-3 mb-0">{t(tool.titleKey)}</h1>
+                <span className="badge bg-secondary">{t('nav.soon')}</span>
+              </div>
+              <p className="mb-0 text-secondary">{t('studio.toolSoon')}</p>
+            </div>
+            <Link to="/studio" className="btn btn-outline-secondary">
+              <i className="ti ti-arrow-left"></i> <span>{t('studio.backToStudio')}</span>
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      <div className="row g-3">
+        <div className="col-12 col-lg-8">
+          <div className="card h-100">
+            <div className="card-header bg-white px-4 py-3">
+              <h4 className="mb-0 h5">{t('studio.endpoint')}</h4>
+            </div>
+            <div className="card-body p-4">
+              <code className="d-block p-3 bg-body-tertiary border rounded mb-3">{pathname}</code>
+              <p className="text-secondary small mb-0">{t('studio.endpointHint')}</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="col-12 col-lg-4">
+          <div className="card h-100">
+            <div className="card-header bg-white px-4 py-3">
+              <h4 className="mb-0 h5">{t('studio.pdfTools')}</h4>
+            </div>
+            <div className="list-group list-group-flush">
+              {Object.entries(TOOLS).map(([route, item]) => (
+                <Link
+                  key={route}
+                  to={route}
+                  className={`list-group-item list-group-item-action d-flex align-items-center gap-2 px-4 py-3${route === pathname ? ' active' : ''}`}
+                >
+                  <i className={`ti ${item.icon}`}></i>
+                  <span className="flex-grow-1">{t(item.titleKey)}</span>
+                  <i className="ti ti-chevron-right small opacity-50"></i>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </React.Fragment>
+  );
+}

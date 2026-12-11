@@ -29,6 +29,61 @@ function CategoryItem({ to, icon, label, onNavigate, match }) {
   );
 }
 
+const PDF_TOOLS = [
+  { to: '/studio/pdf/watermark', icon: 'ti-droplet', labelKey: 'studio.watermarkTitle' },
+  { to: '/studio/pdf/convert', icon: 'ti-photo', labelKey: 'studio.imageTitle' },
+  { to: '/studio/pdf/compress', icon: 'ti-arrows-minimize', labelKey: 'studio.compressTitle' },
+];
+
+// PDFs is a collapsible category: the row toggles the tool list, each tool
+// links to its own endpoint.
+function PdfCategoryItem({ onNavigate, collapsed }) {
+  const { t } = useLang();
+  const location = useLocation();
+  const onPdfTool = location.pathname.startsWith('/studio/pdf');
+  const [open, setOpen] = React.useState(onPdfTool);
+
+  React.useEffect(() => {
+    if (onPdfTool) setOpen(true);
+  }, [onPdfTool]);
+
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className={`nav-link w-100 border-0 bg-transparent${onPdfTool ? ' active' : ''}`}
+      >
+        <i className="ti ti-file-type-pdf"></i>
+        <span className="nav-text flex-grow-1 text-start">{t('studio.catPdf')}</span>
+        {!collapsed ? (
+          <i className={`ti ti-chevron-down nav-caret${open ? ' open' : ''}`} aria-hidden="true"></i>
+        ) : null}
+      </button>
+      {open && !collapsed ? (
+        <ul className="nav flex-column nav-sub">
+          {PDF_TOOLS.map((tool) => (
+            <li key={tool.to}>
+              <Link
+                to={tool.to}
+                onClick={onNavigate}
+                className={`nav-link${location.pathname === tool.to ? ' active' : ''}`}
+              >
+                <i className={`ti ${tool.icon}`}></i>
+                <span className="nav-text">
+                  <span className="d-block">{t(tool.labelKey)}</span>
+                  <small className="d-block endpoint">{tool.to}</small>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </li>
+  );
+}
+
 export default function Sidebar({ collapsed, mobileShow, onNavigate, onOpenSoon, onFeedback, onLogout, variant }) {
   const { t } = useLang();
   if (variant === 'admin') {
@@ -64,13 +119,7 @@ export default function Sidebar({ collapsed, mobileShow, onNavigate, onOpenSoon,
       </div>
       <ul className="nav flex-column">
         <li className="px-4 py-2"><small className="nav-text">{t('studio.category')}</small></li>
-        <CategoryItem
-          to="/studio"
-          icon="ti-file-type-pdf"
-          label={t('studio.catPdf')}
-          onNavigate={onNavigate}
-          match={(loc) => loc.pathname === '/studio' && !loc.search.includes('cat=ocr')}
-        />
+        <PdfCategoryItem collapsed={collapsed} onNavigate={onNavigate} />
         <CategoryItem
           to="/studio?cat=ocr"
           icon="ti-scan"
