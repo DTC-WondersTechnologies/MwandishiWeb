@@ -28,4 +28,4 @@ original file available for rollback.
 |---|---|---|
 | Watermark add/remove | `/studio/pdf/watermark` | Live |
 | PDF ↔ image conversion | `/studio/pdf/convert` | Live |
-| Compress / optimize PDF | `/studio/pdf/compress` | Planned |
+| Compress / optimize PDF | `/studio/pdf/compress` | Live |

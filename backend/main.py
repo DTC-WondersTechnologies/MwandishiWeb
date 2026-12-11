@@ -10,6 +10,7 @@ POST /api/studio/pdf/watermark/remove (file, candidates)  -> cleaned PDF
 POST /api/studio/pdf/watermark/add   (file, placements, images) -> stamped PDF
 POST /api/studio/pdf/convert/pdf-to-images (file, format, dpi) -> PNG/JPG or ZIP
 POST /api/studio/pdf/convert/images-to-pdf (images, pageSize) -> PDF
+POST /api/studio/pdf/compress (file, level, grayscale, stripMetadata) -> smaller PDF
 GET  /api/health -> { ok, pdf, docx, ai }
 
 PDF renders the exact HTML/CSS the site shows via headless Chrome, because CSS
@@ -60,6 +61,7 @@ from starlette.concurrency import run_in_threadpool
 import payments
 import watermark
 import convert
+import compress
 
 PORT = int(os.environ.get("PORT", "8000"))
 
@@ -406,6 +408,33 @@ async def studio_convert_images_to_pdf(
         content=out,
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{safe_name(stem + "-converted", ".pdf")}"'},
+    )
+
+
+@app.post("/api/studio/pdf/compress")
+async def studio_compress_pdf(
+    file: UploadFile = File(...),
+    level: str = Form("balanced"),
+    grayscale: bool = Form(False),
+    stripMetadata: bool = Form(False),
+):
+    data = await _read_pdf_upload(file)
+    try:
+        blob, stats = await run_in_threadpool(
+            compress.compress_pdf, data, level, grayscale, stripMetadata
+        )
+    except compress.CompressError as e:
+        raise HTTPException(e.status, e.message)
+    stem = (file.filename or "document").rsplit(".", 1)[0]
+    log.info(
+        "compress level=%s in=%d out=%d images=%d grayscale=%s stripMetadata=%s",
+        stats["level"], stats["originalBytes"], stats["compressedBytes"],
+        stats["images"], grayscale, stripMetadata,
+    )
+    return Response(
+        content=blob,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{safe_name(stem + "-compressed", ".pdf")}"'},
     )
 
 

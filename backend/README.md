@@ -46,6 +46,9 @@ Needs system Chrome (PDF, via Playwright + `CHROME_PATH`, default
   image, or a ZIP of `page-001.png…` for multi-page PDFs (PyMuPDF rendering)
 - `POST /api/studio/pdf/convert/images-to-pdf` (repeated `images` files,
   `pageSize` a4|image) → PDF with one image per page (Pillow + PyMuPDF)
+- `POST /api/studio/pdf/compress` (`file`, `level` light|balanced|strong,
+  `grayscale`, `stripMetadata`) → smaller PDF (image re-encoding by PyMuPDF,
+  text stays selectable; the original bytes are returned when nothing shrinks)
 
 `html` = CV sheet inner HTML, `css` = export stylesheet. The frontend sends
 exactly what it renders, so files match the website by construction.

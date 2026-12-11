@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useLang } from '../context.jsx';
 import WatermarkTool from './studio/WatermarkTool.jsx';
 import ConvertTool from './studio/ConvertTool.jsx';
+import CompressTool from './studio/CompressTool.jsx';
 
 // Placeholder pages for the PDF tool endpoints listed in the sidebar. Each
 // route already exists so the navigation is real; the tool UI lands here later.
@@ -18,6 +19,7 @@ export default function StudioPdfTool() {
 
   if (pathname === '/studio/pdf/watermark') return <WatermarkTool />;
   if (pathname === '/studio/pdf/convert') return <ConvertTool />;
+  if (pathname === '/studio/pdf/compress') return <CompressTool />;
 
   const tool = TOOLS[pathname] || { icon: 'ti-file-type-pdf', titleKey: 'studio.catPdf' };
 
