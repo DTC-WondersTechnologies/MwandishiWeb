@@ -76,6 +76,7 @@
 }
 
 .studio-preview-doc {
+	position: relative;
 	display: inline-flex;
 	flex-direction: column;
 	align-items: center;
@@ -95,6 +96,66 @@
 		font-weight: 700;
 		letter-spacing: .06em;
 	}
+
+	&.is-clean { color: var(--bs-success); }
+}
+
+// A faint diagonal band stands in for the old watermark.
+.studio-preview-mark {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	padding: .08rem .28rem;
+	font-size: .42rem;
+	font-weight: 700;
+	letter-spacing: .08em;
+	color: rgba(var(--bs-danger-rgb), .8);
+	white-space: nowrap;
+	border: 1px solid currentColor;
+	border-radius: 2px;
+	transform: translate(-50%, -50%) rotate(-24deg);
+	z-index: 1;
+}
+
+.studio-preview-doc.is-marked::after {
+	content: "";
+	position: absolute;
+	inset: 6px;
+	background: repeating-linear-gradient(-24deg, rgba(var(--bs-danger-rgb), .12) 0 3px, transparent 3px 9px);
+	border-radius: 3px;
+}
+
+.studio-preview-badge {
+	position: absolute;
+	right: -7px;
+	bottom: -7px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 20px;
+	height: 20px;
+	font-size: .6rem;
+	color: #fff;
+	background: var(--bs-success);
+	border: 2px solid var(--bs-body-bg);
+	border-radius: 999px;
+}
+
+.studio-preview-stamp {
+	position: absolute;
+	right: 5px;
+	bottom: 7px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 22px;
+	font-size: .8rem;
+	color: #fff;
+	background: var(--bs-primary);
+	border-radius: 4px;
+	box-shadow: 0 2px 5px rgba(0, 0, 0, .2);
+	transform: rotate(-10deg);
 }
 
 .studio-preview-tiles {

@@ -35,6 +35,34 @@ function imageAspect(url) {
   });
 }
 
+function WmChoicePreview({ kind }) {
+  const doc = (extra = '', children = null) => (
+    <span className={`studio-preview-doc${extra}`}>
+      <i className="ti ti-file-type-pdf"></i>
+      <small>PDF</small>
+      {children}
+    </span>
+  );
+
+  return (
+    <span className="studio-choice-preview" aria-hidden="true">
+      {kind === 'remove' ? (
+        <>
+          {doc(' is-marked', <span className="studio-preview-mark">SAMPLE</span>)}
+          <i className="ti ti-arrow-right studio-preview-arrow"></i>
+          {doc(' is-clean', <span className="studio-preview-badge"><i className="ti ti-check"></i></span>)}
+        </>
+      ) : (
+        <>
+          {doc()}
+          <i className="ti ti-arrow-right studio-preview-arrow"></i>
+          {doc(' is-stamped', <span className="studio-preview-stamp"><i className="ti ti-droplet"></i></span>)}
+        </>
+      )}
+    </span>
+  );
+}
+
 export default function WatermarkTool() {
   const { t } = useLang();
 
@@ -282,23 +310,29 @@ export default function WatermarkTool() {
             <p className="text-secondary mb-1">{t('wm.chooseHint')}</p>
           </div>
           <div className="col-12 col-md-6">
-            <button type="button" className="studio-choice" onClick={() => chooseMode('remove')}>
-              <span className="studio-choice-icon"><i className="ti ti-eraser"></i></span>
-              <span className="studio-choice-text">
-                <strong>{t('wm.removeTitle')}</strong>
-                <small>{t('wm.removeSub')}</small>
+            <button type="button" className="studio-choice studio-choice-stacked" onClick={() => chooseMode('remove')}>
+              <WmChoicePreview kind="remove" />
+              <span className="studio-choice-row">
+                <span className="studio-choice-icon"><i className="ti ti-eraser"></i></span>
+                <span className="studio-choice-text">
+                  <strong>{t('wm.removeTitle')}</strong>
+                  <small>{t('wm.removeSub')}</small>
+                </span>
+                <i className="ti ti-arrow-right studio-choice-arrow"></i>
               </span>
-              <i className="ti ti-arrow-right studio-choice-arrow"></i>
             </button>
           </div>
           <div className="col-12 col-md-6">
-            <button type="button" className="studio-choice" onClick={() => chooseMode('add')}>
-              <span className="studio-choice-icon"><i className="ti ti-droplet"></i></span>
-              <span className="studio-choice-text">
-                <strong>{t('wm.addTitle')}</strong>
-                <small>{t('wm.addSub')}</small>
+            <button type="button" className="studio-choice studio-choice-stacked" onClick={() => chooseMode('add')}>
+              <WmChoicePreview kind="add" />
+              <span className="studio-choice-row">
+                <span className="studio-choice-icon"><i className="ti ti-droplet"></i></span>
+                <span className="studio-choice-text">
+                  <strong>{t('wm.addTitle')}</strong>
+                  <small>{t('wm.addSub')}</small>
+                </span>
+                <i className="ti ti-arrow-right studio-choice-arrow"></i>
               </span>
-              <i className="ti ti-arrow-right studio-choice-arrow"></i>
             </button>
           </div>
         </div>
