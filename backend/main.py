@@ -11,6 +11,8 @@ POST /api/studio/pdf/watermark/add   (file, placements, images) -> stamped PDF
 POST /api/studio/pdf/convert/pdf-to-images (file, format, dpi) -> PNG/JPG or ZIP
 POST /api/studio/pdf/convert/images-to-pdf (images, pageSize) -> PDF
 POST /api/studio/pdf/compress (file, level, grayscale, stripMetadata) -> smaller PDF
+POST /api/studio/encryption/encrypt (file, userPassword, ownerPassword, permissions) -> encrypted PDF
+POST /api/studio/encryption/decrypt (file, password) -> decrypted PDF
 GET  /api/health -> { ok, pdf, docx, ai }
 
 PDF renders the exact HTML/CSS the site shows via headless Chrome, because CSS
@@ -62,6 +64,7 @@ import payments
 import watermark
 import convert
 import compress
+import encryption
 
 PORT = int(os.environ.get("PORT", "8000"))
 
@@ -437,6 +440,76 @@ async def studio_compress_pdf(
         headers={"Content-Disposition": f'attachment; filename="{safe_name(stem + "-compressed", ".pdf")}"'},
     )
 
+
+
+@app.post("/api/studio/encryption/encrypt")
+async def studio_pdf_encrypt(
+    file: UploadFile = File(...),
+    user_password: str = Form(""),
+    owner_password: str = Form(""),
+    permissions: str = Form("{}"),
+):
+    raw = await file.read()
+    name = (file.filename or "document.pdf").strip() or "document.pdf"
+    try:
+        perms = json.loads(permissions or "{}")
+        if not isinstance(perms, dict):
+            perms = {}
+    except Exception:
+        perms = {}
+    try:
+        out = await run_in_threadpool(
+            encryption.encrypt_pdf,
+            raw,
+            user_password=user_password,
+            owner_password=owner_password,
+            permissions=perms,
+        )
+    except encryption.EncryptionError as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=422)
+    except Exception:
+        log.exception("studio pdf encrypt failed")
+        return JSONResponse({"ok": False, "error": "Encryption failed."}, status_code=500)
+
+    stem = re.sub(r"(?i)\.pdf$", "", name) or "document"
+    return Response(
+        content=out,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{_ascii_filename(stem + "-encrypted", "pdf")}"',
+            "Access-Control-Expose-Headers": "Content-Disposition",
+        },
+    )
+
+
+@app.post("/api/studio/encryption/decrypt")
+async def studio_pdf_decrypt(
+    file: UploadFile = File(...),
+    password: str = Form(""),
+):
+    raw = await file.read()
+    name = (file.filename or "document.pdf").strip() or "document.pdf"
+    try:
+        out = await run_in_threadpool(
+            encryption.decrypt_pdf,
+            raw,
+            password=password,
+        )
+    except encryption.EncryptionError as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=422)
+    except Exception:
+        log.exception("studio pdf decrypt failed")
+        return JSONResponse({"ok": False, "error": "Decryption failed."}, status_code=500)
+
+    stem = re.sub(r"(?i)\.pdf$", "", name) or "document"
+    return Response(
+        content=out,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{_ascii_filename(stem + "-decrypted", "pdf")}"',
+            "Access-Control-Expose-Headers": "Content-Disposition",
+        },
+    )
 
 @app.post("/api/export/pdf")
 async def export_pdf(req: ExportReq):

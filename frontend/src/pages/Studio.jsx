@@ -26,6 +26,15 @@ const CATEGORIES = [
       { key: 'ocr-pdf', icon: 'ti-file-type-pdf', titleKey: 'studio.ocrPdfTitle', subKey: 'studio.ocrPdfSub', to: '/studio?cat=ocr&tool=ocr-pdf' },
     ],
   },
+  {
+    key: 'encryption',
+    icon: 'ti-lock',
+    titleKey: 'studio.catEncryption',
+    tools: [
+      { key: 'encrypt', icon: 'ti-lock', titleKey: 'studio.encryptTitle', subKey: 'studio.encryptSub', to: '/studio/encryption/encrypt' },
+      { key: 'decrypt', icon: 'ti-lock-open', titleKey: 'studio.decryptTitle', subKey: 'studio.decryptSub', to: '/studio/encryption/decrypt' },
+    ],
+  },
 ];
 
 function OcrDropdown({ tool, t, defaultOpen }) {
@@ -172,7 +181,8 @@ export default function Studio() {
                           {tool.soon ? t('nav.soon') : t('studio.available')}
                         </span>
                       </div>
-                      <h3 className="h6 mb-3">{t(tool.titleKey)}</h3>
+                      <h3 className="h6 mb-1">{t(tool.titleKey)}</h3>
+                    {tool.subKey ? <p className="text-secondary small mb-3">{t(tool.subKey)}</p> : <div className="mb-2"></div>}
                       <div className="mt-auto">
                         {tool.soon ? (
                           <span className="btn btn-sm btn-outline-secondary disabled w-100" aria-disabled="true">

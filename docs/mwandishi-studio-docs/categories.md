@@ -11,3 +11,4 @@ The Studio workspace is organised into the following categories:
 - Archives
 - OCR (Rule-Based)
 - Metadata
+- Encryption

@@ -40,6 +40,11 @@ const OCR_TOOLS = [
   { to: '/studio?cat=ocr&tool=ocr-pdf', icon: 'ti-file-type-pdf', labelKey: 'studio.ocrPdfTitle', key: 'ocr-pdf', short: 'pdf' },
 ];
 
+const ENCRYPTION_TOOLS = [
+  { to: '/studio/encryption/encrypt', icon: 'ti-lock', labelKey: 'studio.encryptTitle', key: 'encrypt', short: 'encrypt' },
+  { to: '/studio/encryption/decrypt', icon: 'ti-lock-open', labelKey: 'studio.decryptTitle', key: 'decrypt', short: 'decrypt' },
+];
+
 // Collapsible category row, animated like the demo's submenu:
 // fixed-size chevron wrapper rotates in place (layout box never moves),
 // submenu reveals via grid-template-rows so it doesn't "jump".
@@ -136,6 +141,24 @@ function OcrCategoryItem({ onNavigate, collapsed }) {
   );
 }
 
+function EncryptionCategoryItem({ onNavigate, collapsed }) {
+  const { t } = useLang();
+  const location = useLocation();
+  const active = location.pathname.startsWith('/studio/encryption');
+  const tools = ENCRYPTION_TOOLS.map((tool) => ({ ...tool, label: t(tool.labelKey) }));
+  return (
+    <CategoryGroup
+      icon="ti-lock"
+      label={t('studio.catEncryption')}
+      tools={tools}
+      active={active}
+      isToolActive={(tool) => location.pathname === tool.to}
+      onNavigate={onNavigate}
+      collapsed={collapsed}
+    />
+  );
+}
+
 export default function Sidebar({ collapsed, mobileShow, onNavigate, onOpenSoon, onFeedback, onLogout, variant }) {
   const { t } = useLang();
   if (variant === 'admin') {
@@ -181,6 +204,7 @@ export default function Sidebar({ collapsed, mobileShow, onNavigate, onOpenSoon,
           <li className="px-4 py-2"><small className="nav-text">{t('studio.category')}</small></li>
           <PdfCategoryItem collapsed={collapsed} onNavigate={onNavigate} />
           <OcrCategoryItem collapsed={collapsed} onNavigate={onNavigate} />
+          <EncryptionCategoryItem collapsed={collapsed} onNavigate={onNavigate} />
           <li className="mt-2 pt-2 border-top">
             <NavLink to="/" end onClick={onNavigate} className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
               <i className="ti ti-home"></i>

@@ -17,6 +17,7 @@ import Terms from './pages/Terms.jsx';
 import Pricing from './pages/Pricing.jsx';
 import Studio from './pages/Studio.jsx';
 import StudioPdfTool from './pages/StudioPdfTool.jsx';
+import StudioEncryptionTool from './pages/StudioEncryptionTool.jsx';
 
 export default function App() {
   return (
@@ -46,6 +47,7 @@ export default function App() {
           <Route element={<Layout variant="studio" />}>
             <Route path="/studio" element={<Studio />} />
             <Route path="/studio/pdf/:tool" element={<StudioPdfTool />} />
+            <Route path="/studio/encryption/:tool" element={<StudioEncryptionTool />} />
           </Route>
           <Route element={<AdminLayout />}>
             {/* Admin inbox — direct URL only, deliberately no sidebar link. */}
