@@ -30,57 +30,109 @@ function CategoryItem({ to, icon, label, onNavigate, match }) {
 }
 
 const PDF_TOOLS = [
-  { to: '/studio/pdf/watermark', icon: 'ti-droplet', labelKey: 'studio.watermarkTitle' },
-  { to: '/studio/pdf/convert', icon: 'ti-photo', labelKey: 'studio.imageTitle' },
-  { to: '/studio/pdf/compress', icon: 'ti-arrows-minimize', labelKey: 'studio.compressTitle' },
+  { to: '/studio/pdf/watermark', icon: 'ti-droplet', labelKey: 'studio.watermarkTitle', short: 'watermark' },
+  { to: '/studio/pdf/convert', icon: 'ti-photo', labelKey: 'studio.imageTitle', short: 'convert' },
+  { to: '/studio/pdf/compress', icon: 'ti-arrows-minimize', labelKey: 'studio.compressTitle', short: 'compress' },
 ];
 
-// PDFs is a collapsible category: the row toggles the tool list, each tool
-// links to its own endpoint.
-function PdfCategoryItem({ onNavigate, collapsed }) {
-  const { t } = useLang();
-  const location = useLocation();
-  const onPdfTool = location.pathname.startsWith('/studio/pdf');
-  const [open, setOpen] = React.useState(onPdfTool);
+const OCR_TOOLS = [
+  { to: '/studio?cat=ocr&tool=ocr-image', icon: 'ti-photo-scan', labelKey: 'studio.ocrImageTitle', key: 'ocr-image', short: 'image' },
+  { to: '/studio?cat=ocr&tool=ocr-pdf', icon: 'ti-file-type-pdf', labelKey: 'studio.ocrPdfTitle', key: 'ocr-pdf', short: 'pdf' },
+];
+
+// Collapsible category row, animated like the demo's submenu:
+// fixed-size chevron wrapper rotates in place (layout box never moves),
+// submenu reveals via grid-template-rows so it doesn't "jump".
+function CategoryGroup({
+  icon,
+  label,
+  tools,
+  active,
+  isToolActive,
+  onNavigate,
+  collapsed,
+}) {
+  const [open, setOpen] = React.useState(active);
 
   React.useEffect(() => {
-    if (onPdfTool) setOpen(true);
-  }, [onPdfTool]);
+    if (active) setOpen(true);
+  }, [active]);
 
+  const show = open && !collapsed;
   return (
-    <li>
+    <li className="nav-group">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        className={`nav-link w-100 border-0 bg-transparent${onPdfTool ? ' active' : ''}`}
+        aria-expanded={show}
+        className={`nav-link nav-link-toggle w-100 border-0 bg-transparent${active ? ' active' : ''}`}
       >
-        <i className="ti ti-file-type-pdf"></i>
-        <span className="nav-text flex-grow-1 text-start">{t('studio.catPdf')}</span>
+        <i className={`ti ${icon}`}></i>
+        <span className="nav-text flex-grow-1 text-start">{label}</span>
         {!collapsed ? (
-          <i className={`ti ti-chevron-down nav-caret${open ? ' open' : ''}`} aria-hidden="true"></i>
+          <span className={`nav-caret${show ? ' open' : ''}`} aria-hidden="true">
+            <i className="ti ti-chevron-right"></i>
+          </span>
         ) : null}
       </button>
-      {open && !collapsed ? (
-        <ul className="nav flex-column nav-sub">
-          {PDF_TOOLS.map((tool) => (
-            <li key={tool.to}>
+      <div className={`nav-sub-wrap${show ? ' open' : ''}`} aria-hidden={!show}>
+        <ul className="nav flex-column nav-sub nav-sub-inner">
+          {tools.map((tool) => (
+            <li key={tool.key || tool.to}>
               <Link
                 to={tool.to}
                 onClick={onNavigate}
-                className={`nav-link${location.pathname === tool.to ? ' active' : ''}`}
+                tabIndex={show ? 0 : -1}
+                className={`nav-link${isToolActive(tool) ? ' active' : ''}`}
               >
                 <i className={`ti ${tool.icon}`}></i>
                 <span className="nav-text">
-                  <span className="d-block">{t(tool.labelKey)}</span>
-                  <small className="d-block endpoint">{tool.to}</small>
+                  <span className="d-block">{tool.label}</span>
+                  <small className="d-block endpoint">{tool.short || tool.key || tool.to.replace('/studio/', '')}</small>
                 </span>
               </Link>
             </li>
           ))}
         </ul>
-      ) : null}
+      </div>
     </li>
+  );
+}
+
+function PdfCategoryItem({ onNavigate, collapsed }) {
+  const { t } = useLang();
+  const location = useLocation();
+  const active = location.pathname.startsWith('/studio/pdf');
+  const tools = PDF_TOOLS.map((tool) => ({ ...tool, label: t(tool.labelKey) }));
+  return (
+    <CategoryGroup
+      icon="ti-file-type-pdf"
+      label={t('studio.catPdf')}
+      tools={tools}
+      active={active}
+      isToolActive={(tool) => location.pathname === tool.to}
+      onNavigate={onNavigate}
+      collapsed={collapsed}
+    />
+  );
+}
+
+function OcrCategoryItem({ onNavigate, collapsed }) {
+  const { t } = useLang();
+  const location = useLocation();
+  const active = location.pathname === '/studio' && new URLSearchParams(location.search).get('cat') === 'ocr';
+  const activeTool = new URLSearchParams(location.search).get('tool');
+  const tools = OCR_TOOLS.map((tool) => ({ ...tool, label: t(tool.labelKey) }));
+  return (
+    <CategoryGroup
+      icon="ti-scan"
+      label={t('studio.catOcr')}
+      tools={tools}
+      active={active}
+      isToolActive={(tool) => active && activeTool === tool.key}
+      onNavigate={onNavigate}
+      collapsed={collapsed}
+    />
   );
 }
 
@@ -128,13 +180,7 @@ export default function Sidebar({ collapsed, mobileShow, onNavigate, onOpenSoon,
           />
           <li className="px-4 py-2"><small className="nav-text">{t('studio.category')}</small></li>
           <PdfCategoryItem collapsed={collapsed} onNavigate={onNavigate} />
-          <CategoryItem
-            to="/studio?cat=ocr"
-            icon="ti-scan"
-            label={t('studio.catOcr')}
-            onNavigate={onNavigate}
-            match={(loc) => loc.pathname === '/studio' && loc.search.includes('cat=ocr')}
-          />
+          <OcrCategoryItem collapsed={collapsed} onNavigate={onNavigate} />
           <li className="mt-2 pt-2 border-top">
             <NavLink to="/" end onClick={onNavigate} className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
               <i className="ti ti-home"></i>

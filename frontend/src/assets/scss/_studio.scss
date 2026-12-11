@@ -735,3 +735,110 @@
 		margin-left: 0 !important;
 	}
 }
+
+// OCR tool
+.ocr-preview-wrap {
+  width: 100%;
+}
+.ocr-preview {
+  position: relative;
+  min-height: 260px;
+  border: 1px solid rgba($secondary, .2);
+  border-radius: .75rem;
+  background: rgba($secondary, .04);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: .75rem;
+}
+.ocr-preview-image {
+  display: block;
+  max-width: 100%;
+  max-height: 420px;
+  width: auto;
+  height: auto;
+  border-radius: .25rem;
+  object-fit: contain;
+}
+.ocr-preview-pages {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: .75rem;
+  align-items: start;
+}
+.ocr-preview-page {
+  position: relative;
+}
+.ocr-preview-page-label {
+  display: inline-block;
+  margin-top: .35rem;
+  font-size: .75rem;
+  color: $secondary;
+}
+.ocr-scan-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.ocr-scan-ray {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -20%;
+  height: 38%;
+  background: linear-gradient(
+    180deg,
+    rgba($primary, 0) 0%,
+    rgba($primary, .06) 35%,
+    rgba($primary, .28) 50%,
+    rgba($primary, .06) 65%,
+    rgba($primary, 0) 100%
+  );
+  box-shadow: 0 0 0 1px rgba($primary, .25), 0 0 24px rgba($primary, .18);
+  animation: ocrScanRay 1.8s linear infinite;
+}
+.ocr-scan-ray::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 2px;
+  background: rgba($primary, .75);
+  box-shadow: 0 0 12px rgba($primary, .7);
+}
+.ocr-scan-label {
+  position: absolute;
+  left: .75rem;
+  bottom: .75rem;
+  display: inline-flex;
+  align-items: center;
+  padding: .35rem .65rem;
+  border-radius: 999px;
+  background: rgba($white, .92);
+  color: $primary;
+  font-size: .78rem;
+  font-weight: 600;
+  box-shadow: 0 1px 6px rgba(0,0,0,.08);
+}
+.ocr-result-text {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: .875rem;
+  line-height: 1.55;
+}
+@keyframes ocrScanRay {
+  0% { transform: translateY(-10%); }
+  100% { transform: translateY(240%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ocr-scan-ray {
+    animation: none;
+    top: 35%;
+    transform: none;
+  }
+}

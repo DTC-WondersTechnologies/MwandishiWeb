@@ -48,19 +48,45 @@
 	.nav-text {
 		transition: opacity .2s;
 	}
+	.nav-link-toggle {
+		.nav-text {
+			flex: 1 1 auto;
+			min-width: 0;
+		}
+	}
 	.nav-caret {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 1em;
-		height: 1em;
-		font-size: 13px;
-		line-height: 1;
-		flex: 0 0 auto;
-		margin-right: 1rem;
-		transform-origin: 50% 50%;
-		transition: transform .15s ease;
-		&.open { transform: rotate(180deg); }
+		display: grid;
+		place-items: center;
+		width: 16px;
+		min-width: 16px;
+		height: 16px;
+		flex: 0 0 16px;
+		margin-left: auto;
+		margin-right: 4px;
+		color: inherit;
+		transform-origin: center center;
+		transition: transform .18s ease;
+		will-change: transform;
+		.ti {
+			font-size: 14px !important;
+			line-height: 1;
+			display: block;
+		}
+		&.open { transform: rotate(90deg); }
+	}
+	.nav-sub-wrap {
+		display: grid;
+		grid-template-rows: 0fr;
+		opacity: 0;
+		transition: grid-template-rows .2s ease, opacity .15s ease;
+		&.open {
+			grid-template-rows: 1fr;
+			opacity: 1;
+		}
+	}
+	.nav-sub-inner {
+		min-height: 0;
+		overflow: hidden;
 	}
 	.nav-sub {
 		margin: 2px 0 4px;
@@ -73,15 +99,20 @@
 		.endpoint {
 			font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 			font-size: .68rem;
-			line-height: 1.3;
-			color: $gray-500;
-		}
-		.nav-link:hover .endpoint,
-		.nav-link.active .endpoint {
-			color: inherit;
-			opacity: .75;
+			opacity: .7;
+			letter-spacing: 0;
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
 		}
 	}
+	.nav-sub-wrap.open .nav-sub .nav-link {
+		animation: navSubIn .18s ease both;
+	}
+	.nav-sub-wrap.open .nav-sub li:nth-child(1) .nav-link { animation-delay: .02s; }
+	.nav-sub-wrap.open .nav-sub li:nth-child(2) .nav-link { animation-delay: .06s; }
+	.nav-sub-wrap.open .nav-sub li:nth-child(3) .nav-link { animation-delay: .1s; }
+	.nav-sub-wrap.open .nav-sub li:nth-child(4) .nav-link { animation-delay: .14s; }
 	.logo-area {
 		position: absolute;
 		top: 0;
@@ -107,11 +138,32 @@
 	.nav-text {
 		display: none;
 	}
-	.nav-sub {
+	.nav-sub,
+	.nav-sub-wrap {
 		display: none;
 	}
 	.logo-text {
 		display: none;
+	}
+}
+
+@keyframes navSubIn {
+	from {
+		opacity: 0;
+		transform: translateY(-6px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.sidebar .nav-caret,
+	.sidebar .nav-sub-wrap,
+	.sidebar .nav-sub-wrap .nav-link {
+		transition: none !important;
+		animation: none !important;
 	}
 }
 .topbar {
