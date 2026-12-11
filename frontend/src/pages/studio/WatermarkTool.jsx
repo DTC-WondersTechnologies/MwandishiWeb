@@ -602,7 +602,7 @@ export default function WatermarkTool() {
                     pdf={pdfState.pdf}
                     pageIndex={pageIndex}
                     zoom={zoom}
-                    candidates={candidates}
+                    candidates={mode === 'remove' ? candidates : []}
                     selectedCandidateIds={mode === 'remove' ? selectedCandidates : []}
                     onToggleCandidate={mode === 'remove' ? toggleCandidate : undefined}
                     placements={mode === 'add' ? placements : []}
