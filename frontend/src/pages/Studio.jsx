@@ -10,7 +10,7 @@ const CATEGORIES = [
     titleKey: 'studio.catPdf',
     tools: [
       { key: 'watermark', icon: 'ti-droplet', titleKey: 'studio.watermarkTitle', to: '/studio/pdf/watermark' },
-      { key: 'convert', icon: 'ti-photo', titleKey: 'studio.imageTitle', to: '/studio/pdf/convert', soon: true },
+      { key: 'convert', icon: 'ti-photo', titleKey: 'studio.imageTitle', to: '/studio/pdf/convert' },
       { key: 'compress', icon: 'ti-arrows-minimize', titleKey: 'studio.compressTitle', to: '/studio/pdf/compress', soon: true },
     ],
   },

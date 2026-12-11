@@ -6,6 +6,8 @@ export default function FileDrop({
   hint,
   icon = 'ti-cloud-upload',
   onFile,
+  onFiles,
+  multiple = false,
   disabled = false,
   compact = false,
 }) {
@@ -17,8 +19,11 @@ export default function FileDrop({
   };
 
   const handleFiles = (files) => {
-    const file = files && files[0];
-    if (file && !disabled) onFile(file);
+    if (disabled || !files) return;
+    const list = Array.from(files);
+    if (!list.length) return;
+    if (multiple && onFiles) onFiles(list);
+    else if (onFile) onFile(list[0]);
   };
 
   return (
@@ -48,6 +53,7 @@ export default function FileDrop({
         ref={inputRef}
         type="file"
         accept={accept}
+        multiple={multiple}
         hidden
         onChange={(e) => {
           handleFiles(e.target.files);

@@ -41,6 +41,11 @@ Needs system Chrome (PDF, via Playwright + `CHROME_PATH`, default
   clears image layers without painting white boxes
 - `POST /api/studio/pdf/watermark/add` (multipart `file`, `placements` JSON,
   repeated `images` PNG files named `<imageId>.png`) → stamped PDF
+- `POST /api/studio/pdf/convert/pdf-to-images` (`file`, `format` png|jpg,
+  `dpi`, `quality`, optional `pages` JSON list of 0-based indexes) → a single
+  image, or a ZIP of `page-001.png…` for multi-page PDFs (PyMuPDF rendering)
+- `POST /api/studio/pdf/convert/images-to-pdf` (repeated `images` files,
+  `pageSize` a4|image) → PDF with one image per page (Pillow + PyMuPDF)
 
 `html` = CV sheet inner HTML, `css` = export stylesheet. The frontend sends
 exactly what it renders, so files match the website by construction.

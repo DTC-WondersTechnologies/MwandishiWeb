@@ -8,6 +8,8 @@ GET  /api/feedback (X-Admin-Key) ?min_rating=&limit=      -> { ok, count, items 
 POST /api/studio/pdf/watermark/scan  (file)               -> { ok, pageCount, candidates }
 POST /api/studio/pdf/watermark/remove (file, candidates)  -> cleaned PDF
 POST /api/studio/pdf/watermark/add   (file, placements, images) -> stamped PDF
+POST /api/studio/pdf/convert/pdf-to-images (file, format, dpi) -> PNG/JPG or ZIP
+POST /api/studio/pdf/convert/images-to-pdf (images, pageSize) -> PDF
 GET  /api/health -> { ok, pdf, docx, ai }
 
 PDF renders the exact HTML/CSS the site shows via headless Chrome, because CSS
@@ -57,6 +59,7 @@ from starlette.concurrency import run_in_threadpool
 
 import payments
 import watermark
+import convert
 
 PORT = int(os.environ.get("PORT", "8000"))
 
@@ -340,6 +343,69 @@ async def studio_watermark_add(
         content=out,
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{safe_name(stem + "-watermarked", ".pdf")}"'},
+    )
+
+
+@app.post("/api/studio/pdf/convert/pdf-to-images")
+async def studio_convert_pdf_to_images(
+    file: UploadFile = File(...),
+    format: str = Form("png"),
+    dpi: int = Form(150),
+    quality: int = Form(85),
+    pages: str = Form(""),
+):
+    data = await _read_pdf_upload(file)
+    try:
+        pages_out = await run_in_threadpool(convert.pdf_to_images, data, format, dpi, quality, pages)
+    except convert.ConvertError as e:
+        raise HTTPException(e.status, e.message)
+    stem = (file.filename or "document").rsplit(".", 1)[0]
+    ext, _ = convert.normalise_format(format)
+    if len(pages_out) == 1:
+        _, blob = pages_out[0]
+        media = "image/jpeg" if ext == "jpg" else "image/png"
+        return Response(
+            content=blob,
+            media_type=media,
+            headers={"Content-Disposition": f'attachment; filename="{safe_name(stem + "-page-1", f".{ext}")}"'},
+        )
+    import io
+    import zipfile
+
+    buff = io.BytesIO()
+    with zipfile.ZipFile(buff, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, blob in pages_out:
+            archive.writestr(name, blob)
+    log.info("convert pdf->images pages=%d format=%s dpi=%d", len(pages_out), ext, dpi)
+    return Response(
+        content=buff.getvalue(),
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{safe_name(stem + "-images", ".zip")}"'},
+    )
+
+
+@app.post("/api/studio/pdf/convert/images-to-pdf")
+async def studio_convert_images_to_pdf(
+    images: list[UploadFile] = File(...),
+    pageSize: str = Form("a4"),
+):
+    blobs: list[bytes] = []
+    for upload in images:
+        blob = await upload.read(PNG_MAX_BYTES + 1)
+        if len(blob) > PNG_MAX_BYTES:
+            raise HTTPException(413, "An image is larger than 10 MB.")
+        if blob:
+            blobs.append(blob)
+    try:
+        out = await run_in_threadpool(convert.images_to_pdf, blobs, pageSize)
+    except convert.ConvertError as e:
+        raise HTTPException(e.status, e.message)
+    stem = (images[0].filename or "images").rsplit(".", 1)[0] if images else "images"
+    log.info("convert images->pdf images=%d pageSize=%s out=%d", len(blobs), pageSize, len(out))
+    return Response(
+        content=out,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{safe_name(stem + "-converted", ".pdf")}"'},
     )
 
 
