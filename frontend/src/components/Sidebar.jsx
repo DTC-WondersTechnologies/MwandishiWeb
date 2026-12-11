@@ -1,5 +1,5 @@
 import React from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, Link, useLocation } from 'react-router-dom';
 import { useLang } from '../context.jsx';
 import logoUrl from '../assets/images/logo-leaf.png';
 
@@ -11,6 +11,20 @@ function Item({ to, icon, labelKey, fallback, onNavigate, end }) {
         <i className={`ti ${icon}`}></i>
         <span className="nav-text">{t(labelKey) || fallback}</span>
       </NavLink>
+    </li>
+  );
+}
+
+// Studio categories are plain links, so active state has to account for the
+// ?cat= query (NavLink only compares the pathname).
+function CategoryItem({ to, icon, label, onNavigate, match }) {
+  const location = useLocation();
+  return (
+    <li>
+      <Link to={to} onClick={onNavigate} className={`nav-link${match(location) ? ' active' : ''}`}>
+        <i className={`ti ${icon}`}></i>
+        <span className="nav-text">{label}</span>
+      </Link>
     </li>
   );
 }
@@ -49,12 +63,21 @@ export default function Sidebar({ collapsed, mobileShow, onNavigate, onOpenSoon,
         </NavLink>
       </div>
       <ul className="nav flex-column">
-        <li className="px-4 py-2"><small className="nav-text">Mwandishi</small></li>
-        <Item to="/dashboard" icon="ti-layout-dashboard" labelKey="nav.dashboard" fallback="Dashboard" onNavigate={onNavigate} />
-        <Item to="/templates" icon="ti-layout-grid" labelKey="nav.templates" fallback="Templates" onNavigate={onNavigate} />
-        <Item to="/pricing" icon="ti-coin" labelKey="nav.pricing" fallback="Pricing" onNavigate={onNavigate} />
-        <li className="px-4 pt-4 pb-2"><small className="nav-text">{t('nav.account')}</small></li>
-        <Item to="/account" icon="ti-user-circle" labelKey="nav.myaccount" fallback="My Account" onNavigate={onNavigate} />
+        <li className="px-4 py-2"><small className="nav-text">{t('studio.category')}</small></li>
+        <CategoryItem
+          to="/studio"
+          icon="ti-file-type-pdf"
+          label={t('studio.catPdf')}
+          onNavigate={onNavigate}
+          match={(loc) => loc.pathname === '/studio' && !loc.search.includes('cat=ocr')}
+        />
+        <CategoryItem
+          to="/studio?cat=ocr"
+          icon="ti-scan"
+          label={t('studio.catOcr')}
+          onNavigate={onNavigate}
+          match={(loc) => loc.pathname === '/studio' && loc.search.includes('cat=ocr')}
+        />
         <li className="mt-2 pt-2 border-top">
           <NavLink to="/" end onClick={onNavigate} className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
             <i className="ti ti-home"></i>

@@ -15,6 +15,7 @@ import AdminStatus from './pages/AdminStatus.jsx';
 import Privacy from './pages/Privacy.jsx';
 import Terms from './pages/Terms.jsx';
 import Pricing from './pages/Pricing.jsx';
+import Studio from './pages/Studio.jsx';
 
 export default function App() {
   return (
@@ -28,6 +29,8 @@ export default function App() {
           <Route path="/terms" element={<Terms />} />
           <Route element={<Layout />}>
             <Route path="/dashboard" element={<Dashboard />} />
+            {/* Utility studio — shares the app chrome with the dashboard. */}
+            <Route path="/studio" element={<Studio />} />
             {/* Old entry point, kept working for existing bookmarks. */}
             <Route path="/my-cvs" element={<Navigate to="/dashboard" replace />} />
             <Route path="/templates" element={<Templates />} />

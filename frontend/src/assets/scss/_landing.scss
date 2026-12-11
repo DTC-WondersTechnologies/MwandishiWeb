@@ -40,6 +40,32 @@ $lp-shadow-hover: 0 2px 4px rgba(23, 23, 23, .08), 0 16px 40px rgba(23, 23, 23, 
       font-weight: 600;
       padding: .3rem .6rem;
     }
+
+    // Tools dropdown (open state driven by React, no Bootstrap JS)
+    .lp-nav-toggle {
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+
+      &:focus-visible {
+        outline: 2px solid $primary;
+        outline-offset: 2px;
+      }
+    }
+
+    .lp-caret {
+      font-size: .72rem;
+      transition: transform .15s ease;
+    }
+
+    .lp-nav-toggle[aria-expanded="true"] .lp-caret { transform: rotate(180deg); }
+
+    .dropdown-menu {
+      min-width: 13rem;
+      margin-top: .4rem;
+    }
+
+    .dropdown-item { font-size: .9rem; }
   }
 
   // -- hero -------------------------------------------------------------

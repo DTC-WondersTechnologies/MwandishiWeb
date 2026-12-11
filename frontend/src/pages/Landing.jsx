@@ -51,6 +51,12 @@ const FAQS = [
   ['lp.q9', 'lp.a9'],
 ];
 
+// Extra utilities shown in the Products dropdown. Add new tools here:
+// give each an i18n label/description key, a Tabler icon and its destination.
+const TOOLS = [
+  { key: 'studio', labelKey: 'lp.toolStudio', icon: 'ti-file-type-pdf', to: '/studio' },
+];
+
 // Template names, descriptions and previews come from the store via
 // TemplatePreview, so this page can never drift from /templates.
 function SectionHead({ eyebrow, title, sub, center }) {
@@ -69,6 +75,39 @@ export default function Landing() {
   // Beat split for the headline: animate up to the first comma, pause, then continue.
   const h1Comma = t('lp.h1a').indexOf(',');
   const [openFaq, setOpenFaq] = React.useState(0);
+  const [toolsOpen, setToolsOpen] = React.useState(false);
+  const toolsRef = React.useRef(null);
+  const toolsHoverTimer = React.useRef(null);
+
+  // Close the Products dropdown on outside click or Escape (Bootstrap's JS is not
+  // loaded, so the open/close state lives here).
+  React.useEffect(() => {
+    if (!toolsOpen) return undefined;
+    const onDocClick = (e) => {
+      if (toolsRef.current && !toolsRef.current.contains(e.target)) setToolsOpen(false);
+    };
+    const onKey = (e) => { if (e.key === 'Escape') setToolsOpen(false); };
+    document.addEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [toolsOpen]);
+
+  // Hover intent: open immediately, close after a short grace period so the
+  // pointer can cross the gap between the trigger and the menu.
+  const openTools = () => {
+    if (toolsHoverTimer.current) clearTimeout(toolsHoverTimer.current);
+    setToolsOpen(true);
+  };
+  const closeToolsSoon = () => {
+    if (toolsHoverTimer.current) clearTimeout(toolsHoverTimer.current);
+    toolsHoverTimer.current = setTimeout(() => setToolsOpen(false), 160);
+  };
+  React.useEffect(() => () => {
+    if (toolsHoverTimer.current) clearTimeout(toolsHoverTimer.current);
+  }, []);
 
   // The landing page is a teaser: show the first few, send the rest to
   // /templates, which lists every format with filters and a full preview.
@@ -85,12 +124,53 @@ export default function Landing() {
               <span>{t('lp.fTitle')}</span>
             </Link>
             <div className="d-none d-lg-flex align-items-center gap-2 gap-xl-3">
-              <a className="nav-link" href="#can">{t('lp.navCan')}</a>
               <a className="nav-link" href="#features">{t('lp.features')}</a>
               <a className="nav-link" href="#how">{t('lp.how')}</a>
               <a className="nav-link" href="#templates">{t('lp.tpl')}</a>
+              <div
+                className="dropdown"
+                ref={toolsRef}
+                onMouseEnter={openTools}
+                onMouseLeave={closeToolsSoon}
+              >
+                <button
+                  type="button"
+                  className="nav-link lp-nav-toggle d-flex align-items-center gap-1"
+                  onClick={() => setToolsOpen((v) => !v)}
+                  aria-haspopup="true"
+                  aria-expanded={toolsOpen}
+                >
+                  <span>{t('lp.products')}</span>
+                  <i className="ti ti-chevron-down lp-caret" aria-hidden="true"></i>
+                </button>
+                <div
+                  className={`dropdown-menu dropdown-menu-end p-2${toolsOpen ? ' show' : ''}`}
+                  style={{ left: 'auto', right: 0 }}
+                >
+                  {TOOLS.map((tool) => (tool.soon ? (
+                    <span
+                      key={tool.key}
+                      className="dropdown-item d-flex align-items-center gap-2 rounded disabled"
+                      aria-disabled="true"
+                    >
+                      <i className={`ti ${tool.icon}`} aria-hidden="true"></i>
+                      <span className="flex-grow-1">{t(tool.labelKey)}</span>
+                      <span className="badge bg-secondary-subtle text-secondary fw-normal">{t('nav.soon')}</span>
+                    </span>
+                  ) : (
+                    <Link
+                      key={tool.key}
+                      className="dropdown-item d-flex align-items-center gap-2 rounded"
+                      to={tool.to}
+                      onClick={() => setToolsOpen(false)}
+                    >
+                      <i className={`ti ${tool.icon}`} aria-hidden="true"></i>
+                      <span>{t(tool.labelKey)}</span>
+                    </Link>
+                  )))}
+                </div>
+              </div>
               <Link className="nav-link" to="/pricing">{t('nav.pricing')}</Link>
-              <a className="nav-link" href="#faq">{t('lp.faq')}</a>
             </div>
             <div className="d-flex align-items-center gap-2">
               <div className="btn-group btn-group-sm" role="group" aria-label="Language switcher">
