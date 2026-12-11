@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { useEffect } from 'react';
 import { useLang } from '../context.jsx';
 
 // Studio is a plain directory: short intro, then each category with its tools.
@@ -30,6 +31,33 @@ export default function Studio() {
   // The sidebar's OCR category links here with ?cat=ocr; show just that group.
   const cat = params.get('cat');
   const categories = cat ? CATEGORIES.filter((category) => category.key === cat) : CATEGORIES;
+
+  // Set Studio page metadata on mount
+  useEffect(() => {
+    const _t = t;
+    document.title = `Mwandishi Studio | ${_t('studio.title')}`;
+    let descMeta = document.querySelector('meta[name="description"]');
+    if (!descMeta) {
+      descMeta = document.createElement('meta');
+      descMeta.name = 'description';
+      document.head.appendChild(descMeta);
+    }
+    descMeta.content = _t('studio.sub');
+    let ogTitle = document.querySelector('meta[property="og:title"]');
+    if (!ogTitle) {
+      ogTitle = document.createElement('meta');
+      ogTitle.property = 'og:title';
+      document.head.appendChild(ogTitle);
+    }
+    ogTitle.content = _t('studio.title');
+    let ogDesc = document.querySelector('meta[property="og:description"]');
+    if (!ogDesc) {
+      ogDesc = document.createElement('meta');
+      ogDesc.property = 'og:description';
+      document.head.appendChild(ogDesc);
+    }
+    ogDesc.content = _t('studio.sub');
+  }, []);
 
   return (
     <React.Fragment>

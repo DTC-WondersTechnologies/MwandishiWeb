@@ -2,7 +2,7 @@ import React from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import Sidebar from './Sidebar.jsx';
 import Topbar from './Topbar.jsx';
-import { SoonModal, FeedbackModal } from './Modal.jsx';
+import SoonModal, { FeedbackModal } from './Modal.jsx';
 import { useLang } from '../context.jsx';
 import { clearUser } from '../lib/store.js';
 

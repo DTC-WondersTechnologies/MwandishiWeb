@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { useEffect } from 'react';
 import { useLang } from '../context.jsx';
 import WatermarkTool from './studio/WatermarkTool.jsx';
 import ConvertTool from './studio/ConvertTool.jsx';
@@ -22,6 +23,63 @@ export default function StudioPdfTool() {
   if (pathname === '/studio/pdf/compress') return <CompressTool />;
 
   const tool = TOOLS[pathname] || { icon: 'ti-file-type-pdf', titleKey: 'studio.catPdf' };
+
+  // Set metadata on mount based on the current route
+  useEffect(() => {
+    const _t = t;
+    if (pathname === '/studio/pdf/watermark') {
+      document.title = `Mwandishi Studio — ${_t('studio.watermarkTitle')}`;
+    } else if (pathname === '/studio/pdf/convert') {
+      document.title = `Mwandishi Studio — ${_t('studio.imageTitle')}`;
+    } else if (pathname === '/studio/pdf/compress') {
+      document.title = `Mwandishi Studio — ${_t('studio.compressTitle')}`;
+    } else {
+      document.title = `Mwandishi Studio — ${_t('studio.title')}`;
+    }
+    let descMeta = document.querySelector('meta[name="description"]');
+    if (!descMeta) {
+      descMeta = document.createElement('meta');
+      descMeta.name = 'description';
+      document.head.appendChild(descMeta);
+    }
+    descMeta.content = _t('studio.sub');
+    let ogTitle = document.querySelector('meta[property="og:title"]');
+    if (!ogTitle) {
+      ogTitle = document.createElement('meta');
+      ogTitle.property = 'og:title';
+      document.head.appendChild(ogTitle);
+    }
+    if (pathname === '/studio/pdf/watermark') {
+      ogTitle.content = _t('studio.watermarkTitle');
+    } else if (pathname === '/studio/pdf/convert') {
+      ogTitle.content = _t('studio.imageTitle');
+    } else if (pathname === '/studio/pdf/compress') {
+      ogTitle.content = _t('studio.compressTitle');
+    } else {
+      ogTitle.content = _t('studio.title');
+    }
+    let ogDesc = document.querySelector('meta[property="og:description"]');
+    if (!ogDesc) {
+      ogDesc = document.createElement('meta');
+      ogDesc.property = 'og:description';
+      document.head.appendChild(ogDesc);
+    }
+    if (pathname === '/studio/pdf/watermark') {
+      ogDesc.content = _t('studio.watermarkTitleSub');
+    } else if (pathname === '/studio/pdf/convert') {
+      ogDesc.content = _t('studio.imageTitleSub');
+    } else if (pathname === '/studio/pdf/compress') {
+      ogDesc.content = _t('studio.compressTitleSub');
+    } else {
+      ogDesc.content = _t('studio.sub');
+    }
+    if (!ogDesc) {
+      ogDesc = document.createElement('meta');
+      ogDesc.property = 'og:description';
+      document.head.appendChild(ogDesc);
+    }
+    ogDesc.content = _t('studio.sub');
+  }, []);
 
   return (
     <React.Fragment>
