@@ -30,6 +30,8 @@ export default function EncryptTool() {
   const [bytes, setBytes] = React.useState(null);
   const [userPassword, setUserPassword] = React.useState('');
   const [ownerPassword, setOwnerPassword] = React.useState('');
+  const [showUserPassword, setShowUserPassword] = React.useState(false);
+  const [showOwnerPassword, setShowOwnerPassword] = React.useState(false);
   const [perms, setPerms] = React.useState({ print: false, copy: false, modify: false, annotate: false, form: false, accessibility: true });
   const [confirmed, setConfirmed] = React.useState(false);
   const [result, setResult] = React.useState(null);
@@ -161,13 +163,51 @@ export default function EncryptTool() {
             <div className="card h-100">
               <div className="card-body p-4">
                 <div className="mb-3">
-                  <label className="form-label fw-semibold">{t('enc.userPassword')}</label>
-                  <input type="password" className="form-control" value={userPassword} onChange={(e) => { setUserPassword(e.target.value); setResult(null); }} autoComplete="new-password" />
+                  <label className="form-label fw-semibold" htmlFor="enc-user-password">{t('enc.userPassword')}</label>
+                  <div className="input-group">
+                    <input
+                      id="enc-user-password"
+                      type={showUserPassword ? 'text' : 'password'}
+                      className="form-control"
+                      value={userPassword}
+                      onChange={(e) => { setUserPassword(e.target.value); setResult(null); }}
+                      autoComplete="new-password"
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-outline-secondary"
+                      onClick={() => setShowUserPassword((v) => !v)}
+                      aria-label={t(showUserPassword ? 'enc.hidePassword' : 'enc.showPassword')}
+                      aria-pressed={showUserPassword}
+                      title={t(showUserPassword ? 'enc.hidePassword' : 'enc.showPassword')}
+                    >
+                      <i className={`ti ${showUserPassword ? 'ti-eye-off' : 'ti-eye'}`}></i>
+                    </button>
+                  </div>
                   <div className="form-text">{t('enc.userPasswordHint')}</div>
                 </div>
                 <div className="mb-3">
-                  <label className="form-label fw-semibold">{t('enc.ownerPassword')}</label>
-                  <input type="password" className="form-control" value={ownerPassword} onChange={(e) => { setOwnerPassword(e.target.value); setResult(null); }} autoComplete="new-password" />
+                  <label className="form-label fw-semibold" htmlFor="enc-owner-password">{t('enc.ownerPassword')}</label>
+                  <div className="input-group">
+                    <input
+                      id="enc-owner-password"
+                      type={showOwnerPassword ? 'text' : 'password'}
+                      className="form-control"
+                      value={ownerPassword}
+                      onChange={(e) => { setOwnerPassword(e.target.value); setResult(null); }}
+                      autoComplete="new-password"
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-outline-secondary"
+                      onClick={() => setShowOwnerPassword((v) => !v)}
+                      aria-label={t(showOwnerPassword ? 'enc.hidePassword' : 'enc.showPassword')}
+                      aria-pressed={showOwnerPassword}
+                      title={t(showOwnerPassword ? 'enc.hidePassword' : 'enc.showPassword')}
+                    >
+                      <i className={`ti ${showOwnerPassword ? 'ti-eye-off' : 'ti-eye'}`}></i>
+                    </button>
+                  </div>
                   <div className="form-text">{t('enc.ownerPasswordHint')}</div>
                 </div>
                 <div className="mb-3">
