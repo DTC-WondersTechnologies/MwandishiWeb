@@ -58,3 +58,31 @@ export async function removeWatermarksRemote(bytes, candidates, filename = 'docu
     return null;
   }
 }
+
+export async function addWatermarksRemote(bytes, placements, images, filename = 'document.pdf') {
+  const usedIds = new Set(placements.map((p) => p.imageId));
+  const usedImages = images.filter((img) => usedIds.has(img.id));
+  if (!placements.length || !usedImages.length) return null;
+
+  const form = new FormData();
+  form.append('file', new Blob([bytes], { type: 'application/pdf' }), filename);
+  form.append('placements', JSON.stringify(placements.map((p) => ({
+    pageIndex: p.pageIndex,
+    imageId: p.imageId,
+    bbox: { x: p.xPct, y: p.yPct, w: p.wPct, h: p.hPct },
+    opacity: p.opacity ?? 0.4,
+  }))));
+  usedImages.forEach((img) => {
+    form.append('images', new Blob([img.bytes], { type: 'image/png' }), `${img.id}.png`);
+  });
+
+  const res = await postForm('/studio/pdf/watermark/add', form, REMOVE_TIMEOUT);
+  if (!res || !res.ok) return null;
+  try {
+    const out = new Uint8Array(await res.arrayBuffer());
+    const match = (res.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/);
+    return { bytes: out, filename: match ? match[1] : null };
+  } catch (e) {
+    return null;
+  }
+}

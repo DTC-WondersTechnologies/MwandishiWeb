@@ -9,6 +9,6 @@ The Studio workspace is organised into the following categories:
 - Markdown / Text
 - eBooks
 - Archives
-- OCR (Private)
+- OCR
 - Metadata
 - Encryption

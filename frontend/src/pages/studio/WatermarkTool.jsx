@@ -5,7 +5,7 @@ import FileDrop from '../../components/studio/FileDrop.jsx';
 import PdfPageViewer from '../../components/studio/PdfPageViewer.jsx';
 import { loadPdfDocument, getPdfPageSizes } from '../../lib/pdf/pdfjs.js';
 import { scanWatermarks } from '../../lib/pdf/watermarkDetect.js';
-import { scanWatermarksRemote, removeWatermarksRemote } from '../../lib/pdf/watermarkApi.js';
+import { scanWatermarksRemote, removeWatermarksRemote, addWatermarksRemote } from '../../lib/pdf/watermarkApi.js';
 import { applyImagePlacements } from '../../lib/pdf/watermarkApply.js';
 import { coverCandidates } from '../../lib/pdf/watermarkRemove.js';
 
@@ -243,8 +243,15 @@ export default function WatermarkTool() {
     setError('');
     setNotice('');
     try {
-      const out = await applyImagePlacements(bytes, placements, images);
-      downloadBytes(out, `${stem}-watermarked.pdf`);
+      // Backend engine first: PyMuPDF stamps the images server-side.
+      const remote = await addWatermarksRemote(bytes, placements, images, fileName || 'document.pdf');
+      if (remote) {
+        downloadBytes(remote.bytes, remote.filename || `${stem}-watermarked.pdf`);
+      } else {
+        // Offline fallback keeps the tool usable without the backend.
+        const out = await applyImagePlacements(bytes, placements, images);
+        downloadBytes(out, `${stem}-watermarked.pdf`);
+      }
       setNotice(t('wm.exported'));
     } catch (err) {
       console.error(err);

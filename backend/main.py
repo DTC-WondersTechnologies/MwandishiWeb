@@ -68,6 +68,7 @@ import convert
 import compress
 import encryption
 import ocr
+import readiness
 
 PORT = int(os.environ.get("PORT", "8000"))
 
@@ -279,9 +280,15 @@ async def root():
 
 
 @app.on_event("startup")
-def _startup_ocr_warmup():
-    # Load/warm the OCR model off the request path so the first upload is fast.
-    threading.Thread(target=ocr.warmup, name="ocr-warmup", daemon=True).start()
+def _startup_tool_checks():
+    # Smoke-test every Studio tool off the request path. This both warms the
+    # OCR model and logs one readiness line per tool without blocking startup.
+    threading.Thread(
+        target=readiness.run,
+        kwargs={"chrome_path": CHROME_PATH, "soffice_bin": SOFFICE_BIN},
+        name="tool-readiness",
+        daemon=True,
+    ).start()
 
 
 @app.get("/api/health")
