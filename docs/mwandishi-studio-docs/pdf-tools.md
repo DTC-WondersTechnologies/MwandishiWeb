@@ -11,7 +11,7 @@ Planned and existing tools under the **PDFs** category, in priority order.
 | 5 | **True redaction** | Higher-value than watermark removal. Users need to permanently remove sensitive content, not just draw a black box. | PyMuPDF, Ghostscript |
 | 6 | **PDF ↔ image conversion** | Simple, reliable, useful for previews and scans. | Poppler, Ghostscript, ImageMagick |
 | 7 | **Compress / optimize PDF** | Easy to charge for because users hit file-size limits. | Ghostscript, qpdf |
-| 8 | **OCR — searchable PDF** | Strong paid feature for scanned documents. Non-AI OCR is mature. | OCRmyPDF + Tesseract |
+| 8 | **OCR — searchable PDF** | Strong paid feature for scanned documents. Digital-first text extraction with OCR fallback. | RapidOCR (ONNX), PyMuPDF |
 | 9 | **PDF ↔ Office conversion** | High demand, but heavier server cost. Add after MVP. | LibreOffice headless |
 | 10 | **Encrypt / unlock / permissions** | Useful and simple, but only offer unlock for authorized files. | qpdf, PyMuPDF |
 

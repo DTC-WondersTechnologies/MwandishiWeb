@@ -4,6 +4,7 @@ import { useLang } from '../../context.jsx';
 import FileDrop from '../../components/studio/FileDrop.jsx';
 import { loadPdfDocument } from '../../lib/pdf/pdfjs.js';
 import { recognizeImage } from '../../lib/ocr.js';
+import { ocrImageRemote, ocrPdfRemote } from '../../lib/ocrApi.js';
 
 const MAX_FILE = 15 * 1024 * 1024;
 
@@ -89,7 +90,7 @@ export default function OcrTool({ mode = 'image' }) {
     if (!file) return;
 
     if (file.size > MAX_FILE) {
-      setError(isPdf ? t('cmp.errSize') : t('cmp.errSize'));
+      setError(t('cmp.errSize'));
       return;
     }
 
@@ -97,7 +98,7 @@ export default function OcrTool({ mode = 'image' }) {
       const ok = file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
       if (!ok) { setError(t('studio.ocrErrTypePdf')); return; }
     } else {
-      const ok = /^image\/(png|jpe?g|webp|bmp|gif)$/i.test(file.type) || /\.(png|jpe?g|webp|bmp|gif)$/i.test(file.name || '');
+      const ok = /^image\/(png|jpe?g|webp|bmp|gif|tiff?|webp)$/i.test(file.type) || /\.(png|jpe?g|webp|bmp|gif|tif|tiff|webp)$/i.test(file.name || '');
       if (!ok) { setError(t('studio.ocrErrTypeImage')); return; }
     }
 
@@ -111,14 +112,39 @@ export default function OcrTool({ mode = 'image' }) {
         setProgress(t('wm.loading'));
         const { pages, total } = await renderPdfToImages(file);
         setPdfPages(pages);
+
+        // Prefer backend OCR (faster/better for scans; also extracts digital text).
+        setProgress(t('studio.ocrScanning'));
+        const remote = await ocrPdfRemote(file, { mode: 'auto', maxPages: pages.length || 12 });
+        if (remote?.error) throw new Error(remote.error);
+        if (remote?.text) {
+          // If backend processed fewer pages than we rendered locally, keep the note.
+          let out = String(remote.text || '').trim();
+          if (total > (remote.pagesProcessed || pages.length)) {
+            // backend already appends omission note; keep as-is
+          }
+          setText(out);
+          return;
+        }
+
+        // Fallback: browser-side OCR per rendered page.
         let out = '';
         for (let i = 0; i < pages.length; i++) {
           setProgress(`${t('studio.ocrScanRay')} — ${t('studio.ocrPage')} ${i + 1}/${pages.length}`);
           const pageText = await recognizeImage(pages[i].blob, (m) => {
-            if (m?.status === 'recognizing text' && typeof m.progress === 'number') {
-              setProgress(`${t('studio.ocrScanRay')} — ${t('studio.ocrPage')} ${i + 1}/${pages.length} (${Math.round(m.progress * 100)}%)`);
+            if (typeof m?.progress === 'number') {
+              const pct = Math.round(m.progress * 100);
+              if (m.status === 'recognizing text') {
+                setProgress(`${t('studio.ocrScanRay')} — ${t('studio.ocrPage')} ${i + 1}/${pages.length} (${pct}%)`);
+              } else if (m.status === 'loading language traineddata') {
+                setProgress(`${t('studio.ocrScanning')} (${pct}%)`);
+              } else {
+                setProgress(`${t('studio.ocrScanning')} — ${t('studio.ocrPage')} ${i + 1}/${pages.length}`);
+              }
+            } else if (m?.status) {
+              setProgress(`${t('studio.ocrScanning')} — ${t('studio.ocrPage')} ${i + 1}/${pages.length}`);
             }
-          });
+          }, { lang: 'eng+swa', preprocess: true });
           if (pageText) {
             out += (out ? '\n\n' : '') + (pages.length > 1 ? `--- ${t('studio.ocrPage')} ${i + 1} ---\n` : '') + pageText;
           }
@@ -130,19 +156,37 @@ export default function OcrTool({ mode = 'image' }) {
       } else {
         const url = URL.createObjectURL(file);
         setPreviewUrl(url);
-        setProgress(t('studio.ocrScanRay'));
+        setProgress(t('studio.ocrScanning'));
+
+        // Prefer backend OCR (better quality for noisy posters/photos).
+        const remote = await ocrImageRemote(file, { mode: 'auto' });
+        if (remote?.error) throw new Error(remote.error);
+        if (remote?.text) {
+          setText(String(remote.text || '').trim());
+          return;
+        }
+
+        // Fallback: browser-side OCR.
+        setProgress(t('studio.ocrScanning'));
         const out = await recognizeImage(file, (m) => {
-          if (m?.status === 'recognizing text' && typeof m.progress === 'number') {
-            setProgress(`${t('studio.ocrScanRay')} (${Math.round(m.progress * 100)}%)`);
+          if (typeof m?.progress === 'number') {
+            const pct = Math.round(m.progress * 100);
+            if (m.status === 'recognizing text') {
+              setProgress(`${t('studio.ocrScanRay')} (${pct}%)`);
+            } else if (m.status === 'loading language traineddata') {
+              setProgress(`${t('studio.ocrScanning')} (${pct}%)`);
+            } else {
+              setProgress(t('studio.ocrScanning'));
+            }
           } else if (m?.status) {
-            setProgress(t('studio.ocrScanRay'));
+            setProgress(t('studio.ocrScanning'));
           }
-        });
+        }, { lang: 'eng+swa', preprocess: true });
         setText(out.trim());
       }
     } catch (err) {
       console.error(err);
-      setError(t('studio.ocrErrScan'));
+      setError(err?.message && err.message !== 'OCR failed.' ? err.message : t('studio.ocrErrScan'));
     } finally {
       setBusy(false);
       setProgress('');

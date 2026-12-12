@@ -13,6 +13,8 @@ POST /api/studio/pdf/convert/images-to-pdf (images, pageSize) -> PDF
 POST /api/studio/pdf/compress (file, level, grayscale, stripMetadata) -> smaller PDF
 POST /api/studio/encryption/encrypt (file, userPassword, ownerPassword, permissions) -> encrypted PDF
 POST /api/studio/encryption/decrypt (file, password) -> decrypted PDF
+POST /api/studio/ocr/image (file, mode) -> { ok, text, lines, confidence }
+POST /api/studio/ocr/pdf   (file, max_pages, mode) -> { ok, text, pages, ... }
 GET  /api/health -> { ok, pdf, docx, ai }
 
 PDF renders the exact HTML/CSS the site shows via headless Chrome, because CSS
@@ -55,7 +57,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import Response
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 from playwright.async_api import async_playwright
 from starlette.concurrency import run_in_threadpool
@@ -65,6 +67,7 @@ import watermark
 import convert
 import compress
 import encryption
+import ocr
 
 PORT = int(os.environ.get("PORT", "8000"))
 
@@ -150,6 +153,13 @@ def safe_name(name: str, ext: str) -> str:
     base = re.sub(r'[\\/:*?"<>|]', "-", name or "document")
     base = re.sub(r"(\.[a-z0-9]+)?$", ext, base, flags=re.IGNORECASE)
     return base or f"document{ext}"
+
+
+def _ascii_filename(stem: str, ext: str) -> str:
+    """ASCII-safe filename for Content-Disposition headers."""
+    clean = re.sub(r"[^A-Za-z0-9._-]+", "-", (stem or "document")).strip("-._") or "document"
+    ext = (ext or "").lstrip(".") or "bin"
+    return f"{clean[:120]}.{ext}"
 
 
 # The exact template's rail initials, exactly as the frontend export twin emits
@@ -268,6 +278,12 @@ async def root():
     return {"app": "MwandishiAI", "docs": "/docs", "health": "/api/health"}
 
 
+@app.on_event("startup")
+def _startup_ocr_warmup():
+    # Load/warm the OCR model off the request path so the first upload is fast.
+    threading.Thread(target=ocr.warmup, name="ocr-warmup", daemon=True).start()
+
+
 @app.get("/api/health")
 async def health():
     pdf_ok, pdf_error = True, ""
@@ -275,12 +291,19 @@ async def health():
         await get_browser()
     except Exception as e:  # noqa: BLE001
         pdf_ok, pdf_error = False, str(e)[:200]
+    try:
+        import importlib.util
+
+        ocr_ok = importlib.util.find_spec("rapidocr_onnxruntime") is not None
+    except Exception:  # noqa: BLE001
+        ocr_ok = False
     return {
         "ok": True,
         "pdf": pdf_ok,
         "docx": shutil.which(SOFFICE_BIN) is not None,
         "ai": bool(GROQ_API_KEY),
         "aiFallback": bool(CF_API_TOKEN and CF_ACCOUNT_ID),
+        "ocr": ocr_ok,
         "pdfError": pdf_error,
     }
 
@@ -510,6 +533,65 @@ async def studio_pdf_decrypt(
             "Access-Control-Expose-Headers": "Content-Disposition",
         },
     )
+
+
+@app.post("/api/studio/ocr/image")
+async def studio_ocr_image(
+    file: UploadFile = File(...),
+    mode: str = Form("auto"),
+    lang: str = Form("default"),
+):
+    data = await file.read(ocr.MAX_IMAGE_BYTES + 1)
+    name = (file.filename or "image").strip() or "image"
+    try:
+        result = await run_in_threadpool(ocr.ocr_image_bytes, data, mode=mode, lang=lang)
+    except ocr.OcrError as exc:
+        raise HTTPException(exc.status, exc.message)
+    except Exception:
+        log.exception("studio ocr image failed")
+        raise HTTPException(500, "OCR failed for this image.")
+    log.info(
+        "ocr image name=%s bytes=%d chars=%d cached=%s ms=%s",
+        name, len(data), len(result.get("text", "")),
+        result.get("cached"), result.get("ms"),
+    )
+    return result
+
+
+@app.post("/api/studio/ocr/pdf")
+async def studio_ocr_pdf(
+    file: UploadFile = File(...),
+    max_pages: int = Form(12),
+    start_page: int = Form(1),
+    end_page: int = Form(0),
+    mode: str = Form("auto"),
+    lang: str = Form("default"),
+    dedup_headers: bool = Form(False),
+):
+    data = await _read_pdf_upload(file)
+    name = (file.filename or "document.pdf").strip() or "document.pdf"
+    try:
+        result = await run_in_threadpool(
+            ocr.ocr_pdf_bytes,
+            data,
+            max_pages=max_pages,
+            start_page=start_page,
+            end_page=(end_page or None),
+            mode=mode,
+            lang=lang,
+            dedup_headers=dedup_headers,
+        )
+    except ocr.OcrError as exc:
+        raise HTTPException(exc.status, exc.message)
+    except Exception:
+        log.exception("studio ocr pdf failed")
+        raise HTTPException(500, "OCR failed for this PDF.")
+    log.info(
+        "ocr pdf name=%s bytes=%d pages=%s chars=%d errors=%s ms=%s",
+        name, len(data), result.get("pagesProcessed"),
+        len(result.get("text", "")), result.get("errorPages"), result.get("ms"),
+    )
+    return result
 
 @app.post("/api/export/pdf")
 async def export_pdf(req: ExportReq):
