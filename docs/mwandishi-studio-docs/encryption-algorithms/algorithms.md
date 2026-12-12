@@ -1,6 +1,6 @@
 # Encryption Algorithms Reference
 
-> Companion to [encryption.md](../encryption.md). This page catalogues the
+> Companion to [encryption.md](../tools/encryption.md). This page catalogues the
 > algorithms Mwandishi Studio may use, grouped by role, with guidance on which
 > ones are safe for new work and which exist only for compatibility.
 
@@ -72,7 +72,7 @@ cipher API.
 
 - The product only creates **AES-256 (V5/R6)** files. This matches the
   "no RC4/AES-128 for new encryption" rule in
-  [encryption.md](../encryption.md).
+  [encryption.md](../tools/encryption.md).
 - The decrypt tool can *identify* older methods so users understand what they
   are opening; identification is not the same as offering them for creation.
 - AES-256 PDFs cannot be opened without the correct password. Do not market the
@@ -97,7 +97,7 @@ container-level encryption schemes.
   Excel, or PowerPoint with a password prompt.
 - For strong protection outside an organisation, wrap the finished Office file
   with `age` or GnuPG instead (see
-  [encryption.md §2.3](../encryption.md#23-microsoft-office-docx-xlsx-pptx-and-legacy-docxlsppt)).
+  [encryption.md §2.3](../tools/encryption.md#23-microsoft-office-docx-xlsx-pptx-and-legacy-docxlsppt)).
 - AES-128 vs AES-256 in Agile is a compatibility/strength trade-off; prefer
   AES-256 when the target Office versions support it.
 
@@ -110,7 +110,7 @@ overall security of password-based encryption depends on them.
 
 | KDF | Properties | Guidance |
 |---|---|---|
-| **Argon2** | Memory-hard; **Argon2id** is the recommended variant | **Preferred** for new password-based encryption. Baseline from [encryption.md](../encryption.md): `m=64 MB, t=3, p=1`, tuned to server capacity. |
+| **Argon2** | Memory-hard; **Argon2id** is the recommended variant | **Preferred** for new password-based encryption. Baseline from [encryption.md](../tools/encryption.md): `m=64 MB, t=3, p=1`, tuned to server capacity. |
 | **scrypt** | Memory-hard; older but still sound | Acceptable alternative when Argon2id is unavailable. |
 | **PBKDF2** | CPU-hard only; widely supported | Fallback with a high iteration count. Weaker against GPU/ASIC attackers than Argon2id or scrypt. |
 | **HKDF** | Not password-hardening; derives subkeys from an existing master key | Use to derive per-file or per-purpose subkeys. Not a replacement for a password KDF. |
@@ -178,10 +178,11 @@ designs even though it is not as broken as RC4.
 
 | Area | Current behaviour | Source |
 |---|---|---|
-| PDF encryption | AES-256 only (V5/R6, `AESV3`), with user and optional owner passwords plus permission flags. | `backend/encryption.py`, [encryption.md](../encryption.md) |
+| PDF encryption | AES-256 only (V5/R6, `AESV3`), with user and optional owner passwords plus permission flags. | `backend/encryption.py`, [encryption.md](../tools/encryption.md) |
 | PDF decryption | Removes protection when the correct password is supplied; reports the detected method without cracking it. | `backend/encryption.py`, `inspect_pdf()` |
 | PDF method detection | Recognises AES-256, AES-128, RC4-128, RC4-40 and certificate-based (`Adobe.PubSec`) encryption. | `backend/encryption.py`, `_method_from_dict()` |
-| Office / images / arbitrary files | Planned; use native Office encryption or `age`/GnuPG wrapping as described in the roadmap. | [encryption.md](../encryption.md) |
+| Universal file encryption | Any non-PDF file is encrypted into a Mwandishi `.mwenc` container: AES-256-GCM (1 MB chunks) with an Argon2id password KDF and a verified plaintext SHA-256. | `backend/container.py`, `backend/filetypes.py` |
+| Office / images / arbitrary files | Currently via the `.mwenc` container; native Office (Agile) encryption and `age`/GnuPG interoperability remain roadmap items. | [encryption.md](../tools/encryption.md) |
 
 **Non-negotiable for new work:** AEAD only, memory-hard password KDF, audited
 libraries, and no user-selectable legacy ciphers in the UI.

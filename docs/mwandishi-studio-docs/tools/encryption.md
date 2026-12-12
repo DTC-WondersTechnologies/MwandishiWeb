@@ -4,6 +4,43 @@
 > **Model:** Password-based encryption as default; optional service-managed vault.
 > **Principle:** Treat every feature as a *key-management system that scrambles files*, not a file-scrambler that happens to have keys.
 
+## 0. Current Implementation (as built)
+
+The Studio Encryption tool is now universal: it accepts any file up to 100 MB
+(PDF-native encryption keeps the 25 MB PDF limit), detects the type, shows the
+file and protection details, and offers only safe modes.
+
+| File | Modes offered | Output |
+|---|---|---|
+| PDF, not encrypted | `pdf-aes256` (PDF-native, default) and `container-aes256-gcm` | `.pdf` or `.mwenc` |
+| PDF, already encrypted | none (inspect + decrypt only) | decrypted `.pdf` |
+| DOCX/XLSX/PPTX, images, archives, text, any other file | `container-aes256-gcm` | `<name>.mwenc` |
+| Mwandishi `.mwenc` | none (inspect + decrypt only) | original file restored |
+
+**Engines**
+
+- **PDF-native:** `backend/encryption.py` (PyMuPDF, AES-256, V5/R6). Files still
+  open in normal PDF readers.
+- **Universal container:** `backend/container.py` (`.mwenc`):
+  - AES-256-GCM, 1 MB chunks, per-chunk nonce + chunk index + final flag bound
+    as AEAD associated data (prevents truncation/reordering).
+  - Argon2id password KDF (64 MiB, t=3, p=1); scrypt only when argon2 is absent.
+  - Plaintext SHA-256 stored in the header and verified on decrypt.
+  - Header holds the original name, MIME type and size so decrypt restores them.
+- **Detection / inspection:** `backend/filetypes.py` (magic bytes first,
+  extension fallback) returns `kind`, `method`, `keyBits`, `needsPassword`,
+  `modes`, `canDecrypt`, plus container metadata when applicable.
+
+**API** (`backend/main.py`)
+
+- `POST /api/studio/encryption/info` — inspect any file.
+- `POST /api/studio/encryption/encrypt` — `file`, `mode` (`auto|pdf-aes256|container-aes256-gcm`), `user_password`, `owner_password`, `permissions`.
+- `POST /api/studio/encryption/decrypt` — `file`, `password` (PDF or `.mwenc` auto-detected).
+
+**Not yet implemented:** Office-native (Agile) password encryption, encrypted
+ZIP/certificate-based PDFs, folder/batch input, and age/GnuPG interoperability.
+The universal container is Mwandishi-specific, so it requires this tool to open.
+
 ---
 
 ## 1. Architecture Principles (Non-Negotiable)

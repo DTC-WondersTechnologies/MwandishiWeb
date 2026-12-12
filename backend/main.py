@@ -67,6 +67,8 @@ import watermark
 import convert
 import compress
 import encryption
+import container
+import filetypes
 import ocr
 import readiness
 
@@ -317,6 +319,16 @@ async def health():
 
 PDF_MAX_BYTES = 25 * 1024 * 1024
 PNG_MAX_BYTES = 10 * 1024 * 1024
+ENCRYPT_MAX_BYTES = container.MAX_BYTES
+
+
+async def _read_encrypt_upload(file: UploadFile) -> bytes:
+    data = await file.read(ENCRYPT_MAX_BYTES + 1)
+    if len(data) > ENCRYPT_MAX_BYTES:
+        raise HTTPException(413, "File is larger than 100 MB.")
+    if not data:
+        raise HTTPException(400, "Empty file.")
+    return data
 
 
 async def _read_pdf_upload(file: UploadFile) -> bytes:
@@ -473,52 +485,113 @@ async def studio_compress_pdf(
 
 
 @app.post("/api/studio/encryption/encrypt")
-async def studio_pdf_encrypt(
+async def studio_encrypt_file(
     file: UploadFile = File(...),
     user_password: str = Form(""),
     owner_password: str = Form(""),
     permissions: str = Form("{}"),
+    mode: str = Form("auto"),
 ):
-    raw = await file.read()
-    name = (file.filename or "document.pdf").strip() or "document.pdf"
-    try:
-        perms = json.loads(permissions or "{}")
-        if not isinstance(perms, dict):
-            perms = {}
-    except Exception:
-        perms = {}
-    try:
-        out = await run_in_threadpool(
-            encryption.encrypt_pdf,
-            raw,
-            user_password=user_password,
-            owner_password=owner_password,
-            permissions=perms,
-        )
-    except encryption.EncryptionError as exc:
-        return JSONResponse({"ok": False, "error": str(exc)}, status_code=422)
-    except Exception:
-        log.exception("studio pdf encrypt failed")
-        return JSONResponse({"ok": False, "error": "Encryption failed."}, status_code=500)
+    raw = await _read_encrypt_upload(file)
+    name = (file.filename or "file").strip() or "file"
+    selected = (mode or "auto").strip().lower()
+    if selected == "auto":
+        selected = "pdf-aes256" if raw.startswith(b"%PDF-") else "container-aes256-gcm"
 
-    stem = re.sub(r"(?i)\.pdf$", "", name) or "document"
-    return Response(
-        content=out,
-        media_type="application/pdf",
-        headers={
-            "Content-Disposition": f'attachment; filename="{_ascii_filename(stem + "-encrypted", "pdf")}"',
-            "Access-Control-Expose-Headers": "Content-Disposition",
-        },
+    if selected == "pdf-aes256":
+        try:
+            perms = json.loads(permissions or "{}")
+            if not isinstance(perms, dict):
+                perms = {}
+        except Exception:
+            perms = {}
+        try:
+            out = await run_in_threadpool(
+                encryption.encrypt_pdf,
+                raw,
+                user_password=user_password,
+                owner_password=owner_password,
+                permissions=perms,
+            )
+        except encryption.EncryptionError as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, status_code=422)
+        except Exception:
+            log.exception("studio pdf encrypt failed")
+            return JSONResponse({"ok": False, "error": "Encryption failed."}, status_code=500)
+
+        stem = re.sub(r"(?i)\.pdf$", "", name) or "document"
+        return Response(
+            content=out,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f'attachment; filename="{_ascii_filename(stem + "-encrypted", "pdf")}"',
+                "Access-Control-Expose-Headers": "Content-Disposition",
+            },
+        )
+
+    if selected in ("container-aes256-gcm", "container", "aes-256-gcm"):
+        password = user_password or owner_password
+        try:
+            out = await run_in_threadpool(
+                container.encrypt_bytes,
+                raw,
+                name,
+                password,
+                file.content_type or None,
+            )
+        except container.ContainerError as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, status_code=422)
+        except Exception:
+            log.exception("studio container encrypt failed")
+            return JSONResponse({"ok": False, "error": "Encryption failed."}, status_code=500)
+
+        stem = re.sub(r"\.[^./\\]*$", "", name) or "file"
+        log.info("encryption container name=%s in=%d out=%d", name, len(raw), len(out))
+        return Response(
+            content=out,
+            media_type="application/octet-stream",
+            headers={
+                "Content-Disposition": f'attachment; filename="{_ascii_filename(stem + "-encrypted", "mwenc")}"',
+                "Access-Control-Expose-Headers": "Content-Disposition",
+            },
+        )
+
+    return JSONResponse(
+        {"ok": False, "error": "Unsupported encryption mode."},
+        status_code=422,
     )
 
 
 @app.post("/api/studio/encryption/decrypt")
-async def studio_pdf_decrypt(
+async def studio_decrypt_file(
     file: UploadFile = File(...),
     password: str = Form(""),
 ):
-    raw = await file.read()
-    name = (file.filename or "document.pdf").strip() or "document.pdf"
+    raw = await _read_encrypt_upload(file)
+    name = (file.filename or "file").strip() or "file"
+
+    if container.is_container(raw):
+        try:
+            out, original_name, mime = await run_in_threadpool(
+                container.decrypt_bytes, raw, password
+            )
+        except container.ContainerError as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, status_code=422)
+        except Exception:
+            log.exception("studio container decrypt failed")
+            return JSONResponse({"ok": False, "error": "Decryption failed."}, status_code=500)
+
+        stem, ext = os.path.splitext(original_name or name)
+        log.info("decryption container name=%s out=%d", name, len(out))
+        return Response(
+            content=out,
+            media_type=mime or "application/octet-stream",
+            headers={
+                "Content-Disposition": f'attachment; filename="{_ascii_filename(stem or "file", (ext.lstrip(".") or "bin"))}"',
+                "Access-Control-Expose-Headers": "Content-Disposition",
+            },
+        )
+
     try:
         out = await run_in_threadpool(
             encryption.decrypt_pdf,
@@ -540,6 +613,27 @@ async def studio_pdf_decrypt(
             "Access-Control-Expose-Headers": "Content-Disposition",
         },
     )
+
+
+@app.post("/api/studio/encryption/info")
+async def studio_encryption_info(file: UploadFile = File(...)):
+    data = await _read_encrypt_upload(file)
+    name = (file.filename or "file").strip() or "file"
+    try:
+        info = await run_in_threadpool(filetypes.inspect_bytes, data, name)
+    except encryption.EncryptionError as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=422)
+    except container.ContainerError as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=422)
+    except Exception:
+        log.exception("studio encryption info failed")
+        return JSONResponse({"ok": False, "error": "Could not inspect this file."}, status_code=500)
+    log.info(
+        "encryption info name=%s kind=%s encrypted=%s method=%s needsPassword=%s",
+        name, info.get("kind"), info.get("encrypted"),
+        info.get("method"), info.get("needsPassword"),
+    )
+    return {"ok": True, **info}
 
 
 @app.post("/api/studio/ocr/image")
