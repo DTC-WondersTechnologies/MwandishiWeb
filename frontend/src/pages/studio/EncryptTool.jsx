@@ -295,6 +295,16 @@ export default function EncryptTool() {
                       <div className="d-flex flex-column gap-2">
                         {(inspect.modes || []).map((id) => {
                           const isPdf = id === 'pdf-aes256';
+                          const labelKey = id === 'pdf-aes256'
+                            ? 'enc.modePdf'
+                            : id === 'office-agile'
+                              ? 'enc.modeOffice'
+                              : 'enc.modeContainer';
+                          const hintKey = id === 'pdf-aes256'
+                            ? 'enc.modePdfHint'
+                            : id === 'office-agile'
+                              ? 'enc.modeOfficeHint'
+                              : 'enc.modeContainerHint';
                           return (
                             <label
                               key={id}
@@ -310,9 +320,9 @@ export default function EncryptTool() {
                                 onChange={() => { setMode(id); setResult(null); }}
                               />
                               <span>
-                                <span className="d-block fw-semibold">{t(isPdf ? 'enc.modePdf' : 'enc.modeContainer')}</span>
+                                <span className="d-block fw-semibold">{t(labelKey)}</span>
                                 <span className="d-block small text-secondary">
-                                  {t(isPdf ? 'enc.modePdfHint' : 'enc.modeContainerHint')}
+                                  {t(hintKey)}
                                 </span>
                               </span>
                             </label>

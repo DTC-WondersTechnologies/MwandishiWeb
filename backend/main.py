@@ -13,9 +13,10 @@ POST /api/studio/pdf/convert/images-to-pdf (images, pageSize) -> PDF
 POST /api/studio/pdf/compress (file, level, grayscale, stripMetadata) -> smaller PDF
 POST /api/studio/encryption/encrypt (file, userPassword, ownerPassword, permissions) -> encrypted PDF
 POST /api/studio/encryption/decrypt (file, password) -> decrypted PDF
+POST /api/studio/crack/aes128 (ciphertext_b64, iv_hex, known_prefix_hex, unknown_bytes) -> recovered key
 POST /api/studio/ocr/image (file, mode) -> { ok, text, lines, confidence }
 POST /api/studio/ocr/pdf   (file, max_pages, mode) -> { ok, text, pages, ... }
-GET  /api/health -> { ok, pdf, docx, ai }
+GET  /api/health -> { ok, pdf, docx, ai, crack }
 
 PDF renders the exact HTML/CSS the site shows via headless Chrome, because CSS
 only describes layout and Chrome is already the engine that draws the preview.
@@ -42,17 +43,22 @@ from dotenv import load_dotenv
 
 load_dotenv(override=True)  # backend/.env wins; commented lines are ignored
 
+import base64
 import datetime
 import hmac
+import io
 import json
 import logging
+import queue
 import re
 import shutil
 import subprocess
 import tempfile
 import threading
+import time
 import uuid
 import sys
+from contextlib import redirect_stdout
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
@@ -69,8 +75,22 @@ import compress
 import encryption
 import container
 import filetypes
+import officecrypto
 import ocr
 import readiness
+
+# AES-128 cracker (sample.py) — imported lazily/defensively so that a missing
+# `cryptography` dependency does not take the whole server down at startup.
+# sample.py holds module-level FOUND + output_buffer, so concurrent calls MUST
+# be serialised; _run_cracker() below handles that.
+try:
+    import sample as aes_cracker
+    _AES_CRACKER_OK = True
+    _AES_CRACKER_ERR = ""
+except (ImportError, SystemExit) as _crack_exc:  # SystemExit: sample.py's dep check
+    aes_cracker = None
+    _AES_CRACKER_OK = False
+    _AES_CRACKER_ERR = f"{type(_crack_exc).__name__}: {_crack_exc}"
 
 PORT = int(os.environ.get("PORT", "8000"))
 
@@ -313,6 +333,7 @@ async def health():
         "ai": bool(GROQ_API_KEY),
         "aiFallback": bool(CF_API_TOKEN and CF_ACCOUNT_ID),
         "ocr": ocr_ok,
+        "crack": _AES_CRACKER_OK,
         "pdfError": pdf_error,
     }
 
@@ -529,6 +550,27 @@ async def studio_encrypt_file(
             },
         )
 
+    if selected in ("office-agile", "office"):
+        try:
+            out = await run_in_threadpool(officecrypto.encrypt_office, raw, user_password)
+        except officecrypto.OfficeCryptoError as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, status_code=422)
+        except Exception:
+            log.exception("studio office encrypt failed")
+            return JSONResponse({"ok": False, "error": "Encryption failed."}, status_code=500)
+
+        ext = os.path.splitext(name)[1].lower() or ".docx"
+        stem = os.path.splitext(name)[0] or "document"
+        log.info("encryption office name=%s in=%d out=%d", name, len(raw), len(out))
+        return Response(
+            content=out,
+            media_type=file.content_type or "application/octet-stream",
+            headers={
+                "Content-Disposition": f'attachment; filename="{_ascii_filename(stem + "-encrypted", ext.lstrip("."))}"',
+                "Access-Control-Expose-Headers": "Content-Disposition",
+            },
+        )
+
     if selected in ("container-aes256-gcm", "container", "aes-256-gcm"):
         password = user_password or owner_password
         try:
@@ -569,6 +611,28 @@ async def studio_decrypt_file(
 ):
     raw = await _read_encrypt_upload(file)
     name = (file.filename or "file").strip() or "file"
+
+    if raw.startswith(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1") and officecrypto.is_office_encrypted(raw):
+        try:
+            out = await run_in_threadpool(officecrypto.decrypt_office, raw, password)
+        except officecrypto.OfficeCryptoError as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, status_code=422)
+        except Exception:
+            log.exception("studio office decrypt failed")
+            return JSONResponse({"ok": False, "error": "Decryption failed."}, status_code=500)
+
+        ext = os.path.splitext(name)[1].lower() or ".docx"
+        stem = os.path.splitext(name)[0] or "document"
+        stem = re.sub(r"(?i)-encrypted$", "", stem) or stem
+        log.info("decryption office name=%s out=%d", name, len(out))
+        return Response(
+            content=out,
+            media_type="application/octet-stream",
+            headers={
+                "Content-Disposition": f'attachment; filename="{_ascii_filename(stem + "-decrypted", ext.lstrip("."))}"',
+                "Access-Control-Expose-Headers": "Content-Disposition",
+            },
+        )
 
     if container.is_container(raw):
         try:
@@ -634,6 +698,97 @@ async def studio_encryption_info(file: UploadFile = File(...)):
         info.get("method"), info.get("needsPassword"),
     )
     return {"ok": True, **info}
+
+
+# ============================================================
+# AES-128 partial-key cracker  (wraps sample.py, unchanged)
+# ============================================================
+# sample.py holds module-level FOUND + output_buffer, so we MUST serialise
+# calls and drain the buffer before each run. The result is only available as
+# a printed line ("*** FOUND KEY: <hex> ***"), so we capture stdout.
+CRACK_LOCK = threading.Lock()
+CRACK_FOUND_RE = re.compile(r"FOUND KEY:\s*([0-9a-fA-F]+)")
+
+
+class CrackReq(BaseModel):
+    ciphertext_b64: str = Field(..., description="AES-CBC ciphertext, base64")
+    iv_hex: str = Field(..., description="16-byte IV, hex")
+    known_prefix_hex: str = Field(..., description="known key prefix bytes, hex")
+    unknown_bytes: int = Field(2, ge=1, le=3,
+                               description="trailing key bytes to brute-force (max 3)")
+
+
+def _run_cracker(ks, ciphertext: bytes, iv: bytes) -> bytes | None:
+    """Serialise calls into sample.crack() and return the recovered key or None."""
+    with CRACK_LOCK:
+        # Drain any stale entries left by a previous (possibly aborted) run.
+        while True:
+            try:
+                aes_cracker.output_buffer.get_nowait()
+            except queue.Empty:
+                break
+        buf = io.StringIO()
+        try:
+            with redirect_stdout(buf):
+                aes_cracker.crack(ks, ciphertext, iv)
+        finally:
+            captured = buf.getvalue()
+    m = CRACK_FOUND_RE.search(captured)
+    return bytes.fromhex(m.group(1)) if m else None
+
+
+@app.post("/api/studio/crack/aes128")
+async def studio_crack_aes128(req: CrackReq):
+    if not _AES_CRACKER_OK:
+        raise HTTPException(503, f"AES cracker not available: {_AES_CRACKER_ERR}")
+
+    try:
+        ciphertext = base64.b64decode(req.ciphertext_b64, validate=True)
+        iv = bytes.fromhex(req.iv_hex)
+        prefix = bytes.fromhex(req.known_prefix_hex)
+    except Exception:
+        raise HTTPException(400, "ciphertext_b64 must be base64; iv_hex and known_prefix_hex must be hex.")
+
+    if len(iv) != 16:
+        raise HTTPException(400, "iv_hex must decode to exactly 16 bytes.")
+    if len(ciphertext) == 0 or len(ciphertext) % 16 != 0:
+        raise HTTPException(400, "ciphertext must be a non-empty multiple of 16 bytes.")
+    if len(prefix) + req.unknown_bytes != 16:
+        raise HTTPException(400, "len(known_prefix_hex) + unknown_bytes must equal 16.")
+
+    keyspace = 1 << (8 * req.unknown_bytes)
+    if keyspace > (1 << 24):
+        # 3 bytes = 16.7M keys. Enough to keep worst case under ~2 min even
+        # with sample.py's throttled producers; anything larger is DoS bait.
+        raise HTTPException(422, "unknown_bytes too large for an HTTP endpoint (max 3).")
+
+    ks = aes_cracker.KeySpace(prefix, req.unknown_bytes)
+
+    t0 = time.perf_counter()
+    try:
+        key = await run_in_threadpool(_run_cracker, ks, ciphertext, iv)
+    except Exception:
+        log.exception("crack aes128 failed")
+        raise HTTPException(500, "Crack failed.")
+    elapsed = time.perf_counter() - t0
+    ms = int(elapsed * 1000)
+
+    if key is None:
+        log.info("crack aes128 keyspace=%d found=false ms=%d", keyspace, ms)
+        return JSONResponse(
+            {"ok": False, "error": "key not found",
+             "keyspace": keyspace, "elapsedMs": ms},
+            status_code=422,
+        )
+
+    log.info("crack aes128 keyspace=%d found=true ms=%d", keyspace, ms)
+    return {
+        "ok": True,
+        "keyHex": key.hex(),
+        "keyspace": keyspace,
+        "elapsedMs": ms,
+        "keysPerSec": int(keyspace / elapsed) if elapsed > 0 else 0,
+    }
 
 
 @app.post("/api/studio/ocr/image")

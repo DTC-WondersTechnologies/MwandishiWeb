@@ -9,3 +9,4 @@ python-multipart>=0.0.9,<1
 rapidocr-onnxruntime>=1.3,<2
 cryptography>=42,<47
 argon2-cffi>=23,<26
+msoffcrypto-tool>=5,<6

@@ -1,6 +1,7 @@
 # File Encryption Utility — Requirements & Implementation Considerations
 
 > **Scope:** PDF, images, Microsoft Office files, and arbitrary file types.
+> **Related:** [decryption.md](decryption.md) separates password-based decryption from unsupported password forcing.
 > **Model:** Password-based encryption as default; optional service-managed vault.
 > **Principle:** Treat every feature as a *key-management system that scrambles files*, not a file-scrambler that happens to have keys.
 
@@ -14,13 +15,19 @@ file and protection details, and offers only safe modes.
 |---|---|---|
 | PDF, not encrypted | `pdf-aes256` (PDF-native, default) and `container-aes256-gcm` | `.pdf` or `.mwenc` |
 | PDF, already encrypted | none (inspect + decrypt only) | decrypted `.pdf` |
-| DOCX/XLSX/PPTX, images, archives, text, any other file | `container-aes256-gcm` | `<name>.mwenc` |
+| DOCX/XLSX/PPTX, not encrypted | `office-agile` (native Office password) and `container-aes256-gcm` | same Office extension or `.mwenc` |
+| Office file, already encrypted | none (inspect + decrypt only) | decrypted Office file |
+| Images, archives, text, any other file | `container-aes256-gcm` | `<name>.mwenc` |
 | Mwandishi `.mwenc` | none (inspect + decrypt only) | original file restored |
 
 **Engines**
 
 - **PDF-native:** `backend/encryption.py` (PyMuPDF, AES-256, V5/R6). Files still
   open in normal PDF readers.
+- **Office-native:** `backend/officecrypto.py` (`msoffcrypto-tool`): Agile
+  encryption for OOXML, so DOCX/XLSX/PPTX still open in Word/Excel/PowerPoint
+  with a password prompt. Encrypted Office files are OLE containers, which is
+  why detection reports them as `ole` with `Office Agile (AES-256)`.
 - **Universal container:** `backend/container.py` (`.mwenc`):
   - AES-256-GCM, 1 MB chunks, per-chunk nonce + chunk index + final flag bound
     as AEAD associated data (prevents truncation/reordering).
@@ -34,12 +41,28 @@ file and protection details, and offers only safe modes.
 **API** (`backend/main.py`)
 
 - `POST /api/studio/encryption/info` — inspect any file.
-- `POST /api/studio/encryption/encrypt` — `file`, `mode` (`auto|pdf-aes256|container-aes256-gcm`), `user_password`, `owner_password`, `permissions`.
+- `POST /api/studio/encryption/encrypt` — `file`, `mode` (`auto|pdf-aes256|office-agile|container-aes256-gcm`), `user_password`, `owner_password`, `permissions`.
 - `POST /api/studio/encryption/decrypt` — `file`, `password` (PDF or `.mwenc` auto-detected).
 
-**Not yet implemented:** Office-native (Agile) password encryption, encrypted
-ZIP/certificate-based PDFs, folder/batch input, and age/GnuPG interoperability.
+**Decryption support**
+
+| Input | Method | Password |
+|---|---|---|
+| Encrypted PDF | PDF-native (AES-256/128, RC4-128/40, cert) | Required unless the PDF has no open password |
+| `.mwenc` container | AES-256-GCM | Required |
+
+- Decryption always verifies the password; a wrong password returns
+  `{"ok": false, "error": "Incorrect password or damaged file."}` for
+  containers or a PDF authentication error.
+- The container restores the original filename and MIME type from its
+  authenticated header.
+- Inspect before decrypt so users see the method, key length and revision.
+
+**Not yet implemented:** legacy Office (DOC/XLS/PPT) native encryption,
+encrypted ZIP/certificate-based PDFs, folder/batch input, and age/GnuPG
+interoperability.
 The universal container is Mwandishi-specific, so it requires this tool to open.
+Password-less decryption ("cracking"/"forcing") is intentionally not supported.
 
 ---
 
@@ -75,10 +98,15 @@ The universal container is Mwandishi-specific, so it requires this tool to open.
 - **Owner password vs user password:** distinguish clearly. Owner = full control; user = open-only.
 
 **Decryption (remove protection)**
-- **Tool:** `qpdf --decrypt --password=... input.pdf output.pdf`
+- **Tool (reference):** `qpdf --decrypt --password=... input.pdf output.pdf`
+- **Implemented here:** PyMuPDF `authenticate` + resave, exposed as `POST /api/studio/encryption/decrypt` (`backend/encryption.py::decrypt_pdf`).
+- **Requirement:** the correct open password (or owner password). Decryption is a *password-verified* operation, not a bypass.
+- **Inspect first:** `POST /api/studio/encryption/info` reports the detected method (AES-256, AES-128, RC4-128, RC4-40, certificate), key length, revision and whether a password is needed. The decrypt UI shows this before asking for the password.
+- **Supported methods for decryption:** any PDF encryption the reader can authenticate against with a supplied password (AES-256/V5/R6, AES-128/V4/R4, RC4-128/V2, RC4-40/V1).
 - **Reality check:** AES-256 PDFs cannot be bypassed without the correct password. Success rate for R=3 brute force is effectively <1%.
 - **Framing:** Market as "Remove password from a PDF you own" — never as a password cracker.
-- **Legacy files:** RC4-40 / RC4-128 recovery is sometimes possible; treat as a separate, clearly-labeled, ethically-signed-off feature.
+- **Out of scope:** a password-less "force decrypt" (sometimes proposed as a "punching gun" tool). This is not possible for AES-256 and is deliberately not built: the security model depends on the password being the only key.
+- **Legacy files:** RC4-40 / RC4-128 recovery is sometimes possible with external tools; it is a separate, clearly-labeled feature requiring ethical sign-off, not part of this tool.
 
 **Pitfalls**
 - **Ghostscript CVE-2025-48708:** cleartext password could leak into generated PDF arguments. Pin Ghostscript ≥ 10.05.1 and avoid passing passwords on the command line.

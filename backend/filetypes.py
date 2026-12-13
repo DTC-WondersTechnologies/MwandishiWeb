@@ -7,6 +7,7 @@ content-first (magic bytes) with an extension fallback.
 The ``modes`` list tells the UI which *safe* actions to offer:
 
 - ``pdf-aes256``          PDF-native AES-256 (opens in normal PDF readers)
+- ``office-agile``        Native Office password encryption (OOXML)
 - ``container-aes256-gcm`` Mwandishi ``.mwenc`` container (any file)
 """
 from __future__ import annotations
@@ -18,6 +19,7 @@ import zipfile
 
 import container
 import encryption
+import officecrypto
 
 _OOXML_PREFIXES = ("word/", "xl/", "ppt/", "docProps/", "_rels/")
 _IMAGE_EXT = {".jpg", ".jpeg", ".png", ".gif", ".bmp", ".tif", ".tiff", ".webp", ".heic", ".heif", ".avif"}
@@ -26,6 +28,7 @@ _ARCHIVE_EXT = {".zip", ".7z", ".rar", ".gz", ".bz2", ".xz", ".tar"}
 _TEXT_EXT = {".txt", ".md", ".csv", ".json", ".xml", ".html", ".htm", ".yml", ".yaml", ".log", ".rtf", ".odt", ".ods", ".odp"}
 
 _MODE_PDF = "pdf-aes256"
+_MODE_OFFICE = "office-agile"
 _MODE_CONTAINER = "container-aes256-gcm"
 
 
@@ -207,20 +210,32 @@ def inspect_bytes(raw: bytes, filename: str = "") -> dict:
         return info
 
     if kind == "ooxml":
-        info["modes"] = [_MODE_CONTAINER]
-        info["canEncrypt"] = True
+        info.update({
+            "modes": [_MODE_OFFICE, _MODE_CONTAINER],
+            "canEncrypt": True,
+        })
         return info
 
     if kind == "ole":
         # Legacy Office files and OOXML files protected by Office are both OLE
-        # containers. Without msoffcrypto we can detect the container but not
-        # reliably identify its protection.
-        info.update({
-            "encryptionKnown": False,
-            "method": "Unknown",
-            "modes": [_MODE_CONTAINER],
-            "canEncrypt": True,
-        })
+        # containers. Ask msoffcrypto whether this one carries Office encryption.
+        office = officecrypto.inspect_office(raw)
+        if office["encrypted"]:
+            info.update({
+                **office,
+                "encryptionKnown": True,
+                "modes": [],
+                "canEncrypt": False,
+                "canDecrypt": True,
+                "decryptMode": "office-password",
+            })
+        else:
+            info.update({
+                "encryptionKnown": False,
+                "method": "Unknown",
+                "modes": [_MODE_CONTAINER],
+                "canEncrypt": True,
+            })
         return info
 
     if kind == "zip":
