@@ -191,7 +191,7 @@ export default function Sidebar({ collapsed, mobileShow, onNavigate, onOpenSoon,
         <div className="logo-area">
           <NavLink to="/dashboard" className="d-inline-flex" onClick={onNavigate}>
             <img src={logoUrl} alt="" width="24" />
-            <span className="logo-text ms-2 fw-bold text-primary">Mwandishi</span>
+            <span className="logo-text ms-2 fw-bold text-primary">{t('lp.toolStudio')}</span>
           </NavLink>
         </div>
         <ul className="nav flex-column">
@@ -214,7 +214,7 @@ export default function Sidebar({ collapsed, mobileShow, onNavigate, onOpenSoon,
         <div className="logo-area">
           <NavLink to="/studio" className="d-inline-flex" onClick={onNavigate}>
             <img src={logoUrl} alt="" width="24" />
-            <span className="logo-text ms-2 fw-bold text-primary">Mwandishi</span>
+            <span className="logo-text ms-2 fw-bold text-primary">{t('lp.toolStudio')}</span>
           </NavLink>
         </div>
         <ul className="nav flex-column">
@@ -253,7 +253,7 @@ export default function Sidebar({ collapsed, mobileShow, onNavigate, onOpenSoon,
       <div className="logo-area">
         <NavLink to="/dashboard" className="d-inline-flex" onClick={onNavigate}>
           <img src={logoUrl} alt="" width="24" />
-          <span className="logo-text ms-2 fw-bold text-primary">Mwandishi</span>
+          <span className="logo-text ms-2 fw-bold text-primary">{t('lp.toolStudio')}</span>
         </NavLink>
       </div>
       <ul className="nav flex-column">
