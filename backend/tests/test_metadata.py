@@ -531,6 +531,43 @@ class CodeMetadataTests(unittest.TestCase):
         self.assertEqual(values["imports"], "fmt, os")
 
 
+class EditorFieldsTests(unittest.TestCase):
+    def test_pdf_always_exposes_editable_fields(self):
+        report = metadata.read_metadata(_pdf(), "doc.pdf")
+        keys = [f["key"] for f in report["editableFields"]]
+        self.assertEqual(keys, ["title", "author", "subject", "keywords", "creator", "producer"])
+        self.assertTrue(all(f["editable"] for f in report["editableFields"]))
+        self.assertEqual(report["editableFields"][0]["value"], "Old")
+
+    def test_image_without_exif_can_still_be_edited(self):
+        image = Image.new("RGB", (10, 10), "blue")
+        buf = io.BytesIO()
+        image.save(buf, format="JPEG")
+        report = metadata.read_metadata(buf.getvalue(), "blank.jpg")
+        editable = {f["key"]: f for f in report["editableFields"]}
+        self.assertEqual(set(editable), {"description", "artist", "copyright", "software"})
+        self.assertEqual(editable["artist"]["value"], "")
+        out, _n, _m = metadata.write_metadata(buf.getvalue(), "blank.jpg", {"artist": "Someone"})
+        again = metadata.read_metadata(out, "blank.jpg")
+        values = {f["key"]: f["value"] for f in again["editableFields"]}
+        self.assertEqual(values["artist"], "Someone")
+
+    def test_ooxml_exposes_missing_properties(self):
+        report = metadata.read_metadata(_docx(), "a.docx")
+        editable = {f["key"]: f["value"] for f in report["editableFields"]}
+        self.assertEqual(editable["subject"], "")
+        self.assertEqual(editable["title"], "Old title")
+        out, name, _m = metadata.write_metadata(_docx(), "a.docx", {"subject": "S"})
+        values = {f["key"]: f["value"] for f in metadata.read_metadata(out, name)["editableFields"]}
+        self.assertEqual(values["subject"], "S")
+
+    def test_repeated_writes_do_not_stack_suffix(self):
+        out, name, _m = metadata.write_metadata(_pdf(), "doc.pdf", {"title": "One"})
+        self.assertEqual(name, "doc-metadata.pdf")
+        _again, name2, _m = metadata.write_metadata(out, name, {"title": "Two"})
+        self.assertEqual(name2, "doc-metadata.pdf")
+
+
 class ValidationTests(unittest.TestCase):
     def test_rejects_empty(self):
         with self.assertRaises(metadata.MetadataError):

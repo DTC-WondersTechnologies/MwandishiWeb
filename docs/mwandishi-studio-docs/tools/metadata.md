@@ -37,6 +37,27 @@ chosen or dropped, shows the file's actual size, and refuses to upload it;
 direct API calls receive HTTP 413 (`{"detail": "This file is larger than
 25 MB."}`) before any parsing happens.
 
+## The Editor
+
+The Editor loads the same report as the Deep Viewer but builds its form from
+`editableFields`. That array always contains every editable property for the
+format, even when the file has no value for it — so a photo with stripped
+EXIF can still be given an artist or description, and a DOCX with no subject
+still shows an empty Subject input.
+
+- Only changed fields are sent to the write endpoint; untouched values are not
+  rewritten.
+- Changed fields are marked **Edited**, with a count and a **Reset changes**
+  button.
+- **Apply changes** stays disabled until something differs, unless **Remove
+  all metadata** is ticked.
+- After saving, the returned file is **read again** so the panel shows the
+  verified result; the output file name is displayed and can be downloaded.
+- Output is named `<stem>-metadata.<ext>`; re-editing that file does not
+  stack a second `-metadata` suffix.
+- Formats without editable metadata show the inspection-only notice, and
+  their fields remain available under **Read-only details**.
+
 ## API
 
 ### `POST /api/studio/metadata/read`
@@ -65,6 +86,10 @@ creation dates, when a format carries them, appear under
   "sensitive": { "identity": ["author"] },
   "warnings": ["Author or rights information found. It can be linked to a person or organisation."],
   "editable": ["title", "author", "subject", "keywords", "creator", "producer"],
+  "editableFields": [
+    { "group": "Document", "key": "title", "label": "Title",
+      "value": "Report", "editable": true, "sensitive": null }
+  ],
   "canEdit": true,
   "canStrip": true
 }
@@ -278,6 +303,9 @@ curl -X POST "$API/api/studio/metadata/write" \
 ```
 
 - `strip=true` removes all editable metadata and ignores `updates`.
+- Send only the fields you changed; values absent from `updates` are left
+  untouched (the UI already does this).
+- An empty string clears a field.
 - The response is the rewritten file with
   `Content-Disposition: attachment; filename="<stem>-metadata.<ext>"`.
 - Errors return `{"ok": false, "error": "..."}` with HTTP 422.

@@ -67,6 +67,30 @@ _OOXML_EDITABLE = {
     "lastModifiedBy": ("cp", "lastModifiedBy"),
 }
 
+# key -> (label, group) for the editor, independent of what the file contains
+_PDF_EDITABLE_INFO = (
+    ("title", "Title", "Document"),
+    ("author", "Author", "Author & Identity"),
+    ("subject", "Subject", "Document"),
+    ("keywords", "Keywords", "Document"),
+    ("creator", "Creator", "Author & Identity"),
+    ("producer", "Producer / software", "Creation & History"),
+)
+_IMAGE_EDITABLE_INFO = {
+    "description": ("Description", "Document"),
+    "artist": ("Artist", "Author & Identity"),
+    "copyright": ("Copyright", "Author & Identity"),
+    "software": ("Software", "Technical"),
+}
+_OOXML_EDITABLE_INFO = {
+    "title": ("Title", "Document"),
+    "creator": ("Author", "Author & Identity"),
+    "subject": ("Subject", "Document"),
+    "keywords": ("Keywords", "Document"),
+    "description": ("Description", "Document"),
+    "lastModifiedBy": ("Last modified by", "Author & Identity"),
+}
+
 _IMAGE_MIME = {
     "JPEG": "image/jpeg",
     "PNG": "image/png",
@@ -235,10 +259,17 @@ def _read_pdf(raw: bytes, name: str) -> Dict[str, Any]:
         for url in _urls_from(fields):
             fields.append(_field("Structural", "embeddedUrl", "Embedded URL", url))
 
+        editable_fields = [
+            _field(group, key, label, info.get(key, ""), editable=True)
+            for key, label, group in _PDF_EDITABLE_INFO
+        ]
+        extra: Dict[str, Any] = {"editableFields": editable_fields}
+        if version:
+            extra["pdfVersion"] = version
         return _finish(
             "pdf", "application/pdf", len(raw), fields,
             editable=list(PDF_EDITABLE), can_edit=True, can_strip=True,
-            extra={"pdfVersion": version} if version else None,
+            extra=extra,
         )
     finally:
         doc.close()
@@ -515,11 +546,23 @@ def _read_image(raw: bytes, name: str) -> Dict[str, Any]:
         fields.append(_field("Structural", "embeddedUrl", "Embedded URL", url))
 
     editable = [k for k in _IMAGE_EDITABLE if img.format in _IMAGE_MIME]
+    editable_fields = []
+    if img.format in _IMAGE_MIME:
+        for key, (label, group) in _IMAGE_EDITABLE_INFO.items():
+            tag = _IMAGE_EDITABLE[key]
+            try:
+                value = exif.get(tag, "")
+            except Exception:  # noqa: BLE001
+                value = ""
+            editable_fields.append(_field(group, key, label, value, editable=True))
+    extra: Dict[str, Any] = {"editableFields": editable_fields}
+    if notes:
+        extra["notes"] = notes
     return _finish(
         "image", _IMAGE_MIME.get(img.format or "", "application/octet-stream"),
         len(raw), fields, editable=editable,
         can_edit=bool(editable), can_strip=img.format in _IMAGE_MIME,
-        extra={"notes": notes} if notes else None,
+        extra=extra,
     )
 
 
@@ -567,16 +610,16 @@ def _read_ooxml(raw: bytes, name: str) -> Dict[str, Any]:
     archive, core = _core_xml(raw)
     try:
         fields: List[Dict[str, Any]] = []
+        values: Dict[str, str] = {}
         if core:
             root = ET.fromstring(archive.read(core))
             for key, (prefix, tag) in _OOXML_EDITABLE.items():
                 node = root.find(f"{prefix}:{tag}", _OOXML_NS)
-                if node is not None and (node.text or "").strip():
-                    if key in ("creator", "lastModifiedBy"):
-                        group = "Author & Identity"
-                    else:
-                        group = "Document"
-                    fields.append(_field(group, key, key.capitalize(), node.text, editable=True))
+                value = (node.text or "") if node is not None else ""
+                values[key] = value
+                if value.strip():
+                    label, group = _OOXML_EDITABLE_INFO[key]
+                    fields.append(_field(group, key, label, value, editable=True))
             for prefix, tag in (("dcterms", "created"), ("dcterms", "modified")):
                 node = root.find(f"{prefix}:{tag}", _OOXML_NS)
                 if node is not None and (node.text or "").strip():
@@ -590,9 +633,14 @@ def _read_ooxml(raw: bytes, name: str) -> Dict[str, Any]:
                     fields.append(_field("Application", tag.lower(), tag, node.text))
         if not fields:
             fields.append(_field("Document", "note", "Properties", "No document properties found."))
+        editable_fields = [
+            _field(group, key, label, values.get(key, ""), editable=True)
+            for key, (label, group) in _OOXML_EDITABLE_INFO.items()
+        ] if core else []
         return _finish(
             "ooxml", "application/vnd.openxmlformats-officedocument", len(raw), fields,
             editable=list(_OOXML_EDITABLE), can_edit=bool(core), can_strip=bool(core),
+            extra={"editableFields": editable_fields},
         )
     finally:
         archive.close()
@@ -2761,6 +2809,8 @@ def write_metadata(raw: bytes, name: str = "file",
     stem, dot, ext = name.rpartition(".")
     if not dot:
         stem, ext = name, ""
+    if not stem.endswith("-metadata"):
+        stem = f"{stem}-metadata"
     suffix = f".{ext}" if ext else ""
-    filename = f"{stem}-metadata{suffix}"
+    filename = f"{stem}{suffix}"
     return data, filename, mime

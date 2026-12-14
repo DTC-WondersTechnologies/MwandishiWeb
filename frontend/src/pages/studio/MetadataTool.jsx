@@ -37,6 +37,7 @@ const KIND_KEYS = {
   audio: 'metadata.kindAudio',
   archive: 'metadata.kindArchive',
   executable: 'metadata.kindExecutable',
+  ooxml: 'metadata.kindOffice',
   document: 'metadata.kindDocument',
   file: 'metadata.kindFile',
 };
@@ -75,6 +76,30 @@ function groupFields(fields) {
   return Array.from(groups.entries());
 }
 
+function FieldTable({ fields, t }) {
+  return (
+    <div className="table-responsive">
+      <table className="table table-sm align-middle mb-0">
+        <tbody>
+          {fields.map((field) => (
+            <tr key={`${field.group}-${field.key}`}>
+              <th scope="row" className="text-secondary fw-normal" style={{ width: '38%' }}>{field.label}</th>
+              <td className="text-break" title={field.value == null ? undefined : String(field.value)}>
+                {String(field.value === '' || field.value == null ? '—' : formatValue(field.value))}
+                {field.sensitive ? (
+                  <span className="badge bg-warning-subtle text-warning-emphasis ms-2">
+                    {t(SENSITIVE_KEYS[field.sensitive] || 'metadata.sensitive')}
+                  </span>
+                ) : null}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export default function MetadataTool({ mode = 'viewer' }) {
   const { t } = useLang();
   const isEditor = mode === 'editor';
@@ -87,6 +112,7 @@ export default function MetadataTool({ mode = 'viewer' }) {
   const [bytes, setBytes] = React.useState(null);
   const [report, setReport] = React.useState(null);
   const [updates, setUpdates] = React.useState({});
+  const [original, setOriginal] = React.useState({});
   const [strip, setStrip] = React.useState(false);
   const [result, setResult] = React.useState(null);
 
@@ -96,6 +122,7 @@ export default function MetadataTool({ mode = 'viewer' }) {
     setBytes(null);
     setReport(null);
     setUpdates({});
+    setOriginal({});
     setStrip(false);
     setResult(null);
     setError('');
@@ -106,6 +133,8 @@ export default function MetadataTool({ mode = 'viewer' }) {
     setError('');
     setNotice('');
     setResult(null);
+    setReport(null);
+    setStrip(false);
     if (file.size > MAX_FILE) {
       setError(t('metadata.errTooBig').replace('{size}', formatBytes(file.size)));
       return;
@@ -118,33 +147,70 @@ export default function MetadataTool({ mode = 'viewer' }) {
       setFileMime(file.type || '');
       setBytes(buffer);
       const info = await readMetadata(buffer, name, file.type, file.lastModified);
-      if (info?.unavailable) { setError(t('metadata.errNoBackend')); return; }
-      if (info?.error) { setError(info.error); return; }
+      if (info?.unavailable) {
+        setError(t('metadata.errNoBackend'));
+        setBytes(null);
+        setFileName('');
+        return;
+      }
+      if (info?.error) {
+        setError(info.error);
+        setBytes(null);
+        setFileName('');
+        return;
+      }
       setReport(info);
       const initial = {};
-      (info.fields || []).forEach((field) => {
-        if (field.editable) initial[field.key] = field.value == null ? '' : String(field.value);
+      ((info.editableFields && info.editableFields.length)
+        ? info.editableFields
+        : (info.fields || []).filter((field) => field.editable)
+      ).forEach((field) => {
+        initial[field.key] = field.value == null ? '' : String(field.value);
       });
       setUpdates(initial);
+      setOriginal(initial);
     } catch (err) {
       console.error(err);
       setError(t('metadata.errRead'));
+      setBytes(null);
+      setFileName('');
     } finally {
       setBusy(false);
     }
   };
 
-  const editableFields = (report?.fields || []).filter((f) => f.editable);
+  const editableFields = report?.editableFields?.length
+    ? report.editableFields
+    : (report?.fields || []).filter((f) => f.editable);
+  const readOnlyFields = (report?.fields || []).filter((f) => !f.editable);
+  const changedKeys = editableFields
+    .map((field) => field.key)
+    .filter((key) => (updates[key] ?? '') !== (original[key] ?? ''));
+  const changedLabels = editableFields
+    .filter((field) => changedKeys.includes(field.key))
+    .map((field) => field.label);
+  const hasChanges = strip || changedKeys.length > 0;
+
+  const resetChanges = () => {
+    setUpdates({ ...original });
+    setStrip(false);
+    setResult(null);
+    setNotice('');
+  };
 
   const apply = async () => {
-    if (!bytes || !report) return;
+    if (!bytes || !report || (!strip && !changedKeys.length)) return;
     setError('');
     setNotice('');
     setResult(null);
     setBusy(true);
     try {
+      const payload = {};
+      if (!strip) {
+        changedKeys.forEach((key) => { payload[key] = updates[key] ?? ''; });
+      }
       const res = await writeMetadata(bytes, fileName, {
-        updates: strip ? {} : updates,
+        updates: payload,
         strip,
         mime: fileMime,
       });
@@ -152,6 +218,30 @@ export default function MetadataTool({ mode = 'viewer' }) {
       if (res?.error) { setError(res.error); return; }
       setResult(res);
       setNotice(t('metadata.done'));
+
+      // Read the written file back so the editor shows the verified result.
+      try {
+        const written = new Uint8Array(await res.blob.arrayBuffer());
+        const info = await readMetadata(written, res.filename, res.blob.type, Date.now());
+        if (info && !info.error && !info.unavailable) {
+          setReport(info);
+          setBytes(written);
+          setFileName(res.filename || fileName);
+          setFileMime(res.blob.type || fileMime);
+          const next = {};
+          ((info.editableFields && info.editableFields.length)
+            ? info.editableFields
+            : (info.fields || []).filter((field) => field.editable)
+          ).forEach((field) => {
+            next[field.key] = field.value == null ? '' : String(field.value);
+          });
+          setUpdates(next);
+          setOriginal(next);
+          setStrip(false);
+        }
+      } catch {
+        // The download still works even if the verification re-read fails.
+      }
     } catch (err) {
       console.error(err);
       setError(t('metadata.errWrite'));
@@ -237,7 +327,20 @@ export default function MetadataTool({ mode = 'viewer' }) {
                       <span className="text-secondary">{t('metadata.fieldsCount')}</span>
                       <span className="fw-semibold text-end">{(report.fields || []).length}</span>
                     </div>
+                    {result?.filename ? (
+                      <div className="d-flex justify-content-between gap-3 border-bottom py-2">
+                        <span className="text-secondary">{t('metadata.outputFile')}</span>
+                        <span className="fw-semibold text-end text-break">{result.filename}</span>
+                      </div>
+                    ) : null}
                   </div>
+                ) : null}
+
+                {result ? (
+                  <p className="text-success small mt-3 mb-0">
+                    <i className="ti ti-shield-check me-1"></i>
+                    {t('metadata.verified')}
+                  </p>
                 ) : null}
 
                 {report && (report.sensitive && Object.keys(report.sensitive).length) ? (
@@ -269,6 +372,7 @@ export default function MetadataTool({ mode = 'viewer' }) {
                   <div className="alert alert-info py-2 small mt-3 mb-0">
                     <i className="ti ti-info-circle me-1"></i>
                     {t('metadata.notEditable')}
+                    <div className="mt-1">{t('metadata.readOnlyHint')}</div>
                   </div>
                 ) : null}
               </div>
@@ -289,25 +393,7 @@ export default function MetadataTool({ mode = 'viewer' }) {
                     {groupFields(report?.fields).map(([group, fields]) => (
                       <section key={group} className="mb-3">
                         <h3 className="h6 text-secondary mb-2">{t(GROUP_KEYS[group] || 'metadata.groupOther')}</h3>
-                        <div className="table-responsive">
-                          <table className="table table-sm align-middle mb-0">
-                            <tbody>
-                              {fields.map((field) => (
-                                <tr key={`${group}-${field.key}`}>
-                                  <th scope="row" className="text-secondary fw-normal" style={{ width: '38%' }}>{field.label}</th>
-                                  <td className="text-break" title={field.value == null ? undefined : String(field.value)}>
-                                    {String(field.value === '' || field.value == null ? '—' : formatValue(field.value))}
-                                    {field.sensitive ? (
-                                      <span className="badge bg-warning-subtle text-warning-emphasis ms-2">
-                                        {t(SENSITIVE_KEYS[field.sensitive] || 'metadata.sensitive')}
-                                      </span>
-                                    ) : null}
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
+                        <FieldTable fields={fields} t={t} />
                       </section>
                     ))}
                     {report && !(report.fields || []).length ? (
@@ -318,25 +404,38 @@ export default function MetadataTool({ mode = 'viewer' }) {
                   <>
                     <h2 className="h6 mb-3"><i className="ti ti-edit me-1 text-primary"></i>{t('studio.metadataEditorTitle')}</h2>
                     {report && !report.canEdit ? (
-                      <p className="text-secondary small mb-0">{t('metadata.notEditable')}</p>
+                      <>
+                        <p className="text-secondary small mb-0">{t('metadata.notEditable')}</p>
+                        <p className="text-secondary small mt-2 mb-0">{t('metadata.readOnlyHint')}</p>
+                      </>
                     ) : (
                       <>
-                        {editableFields.map((field) => (
-                          <div className="mb-3" key={field.key}>
-                            <label className="form-label fw-semibold" htmlFor={`meta-${field.key}`}>{field.label}</label>
-                            <input
-                              id={`meta-${field.key}`}
-                              className="form-control"
-                              value={updates[field.key] ?? ''}
-                              disabled={strip}
-                              onChange={(e) => {
-                                const value = e.target.value;
-                                setUpdates((prev) => ({ ...prev, [field.key]: value }));
-                                setResult(null);
-                              }}
-                            />
-                          </div>
-                        ))}
+                        {editableFields.length ? editableFields.map((field) => {
+                          const isChanged = !strip && (updates[field.key] ?? '') !== (original[field.key] ?? '');
+                          return (
+                            <div className="mb-3" key={field.key}>
+                              <label className="form-label fw-semibold" htmlFor={`meta-${field.key}`}>
+                                {field.label}
+                                {isChanged ? (
+                                  <span className="badge text-bg-primary ms-2">{t('metadata.edited')}</span>
+                                ) : null}
+                              </label>
+                              <input
+                                id={`meta-${field.key}`}
+                                className="form-control"
+                                value={updates[field.key] ?? ''}
+                                disabled={strip}
+                                onChange={(e) => {
+                                  const value = e.target.value;
+                                  setUpdates((prev) => ({ ...prev, [field.key]: value }));
+                                  setResult(null);
+                                }}
+                              />
+                            </div>
+                          );
+                        }) : (
+                          <p className="text-secondary small">{t('metadata.noEditableFields')}</p>
+                        )}
 
                         {report?.canStrip ? (
                           <div className="alert alert-warning py-2 small">
@@ -353,16 +452,46 @@ export default function MetadataTool({ mode = 'viewer' }) {
                           </div>
                         ) : null}
 
+                        {!strip && changedKeys.length ? (
+                          <p className="small text-secondary mb-2">
+                            {t('metadata.changed').replace('{count}', changedKeys.length)}
+                            {': '}
+                            {changedLabels.join(', ')}
+                          </p>
+                        ) : null}
+                        {!strip && !changedKeys.length ? (
+                          <p className="small text-secondary mb-2">{t('metadata.noChanges')}</p>
+                        ) : null}
+
                         <div className="d-flex flex-wrap gap-2">
-                          <button type="button" className="btn btn-primary" onClick={apply} disabled={busy}>
+                          <button type="button" className="btn btn-primary" onClick={apply} disabled={busy || !hasChanges}>
                             {busy ? <><span className="spinner-border spinner-border-sm me-2" role="status"></span>{t('enc.processing')}</> : <><i className="ti ti-device-floppy"></i> {t('metadata.apply')}</>}
                           </button>
+                          {hasChanges ? (
+                            <button type="button" className="btn btn-outline-secondary" onClick={resetChanges} disabled={busy}>
+                              <i className="ti ti-rotate"></i> {t('metadata.resetChanges')}
+                            </button>
+                          ) : null}
                           {result ? (
                             <button type="button" className="btn btn-outline-primary" onClick={download}>
                               <i className="ti ti-download"></i> {t('enc.download')}
                             </button>
                           ) : null}
                         </div>
+
+                        {readOnlyFields.length ? (
+                          <details className="mt-4">
+                            <summary className="small text-secondary">{t('metadata.readOnlyDetails')}</summary>
+                            <div className="mt-3">
+                              {groupFields(readOnlyFields).map(([group, fields]) => (
+                                <section key={group} className="mb-3">
+                                  <h3 className="h6 text-secondary mb-2">{t(GROUP_KEYS[group] || 'metadata.groupOther')}</h3>
+                                  <FieldTable fields={fields} t={t} />
+                                </section>
+                              ))}
+                            </div>
+                          </details>
+                        ) : null}
                       </>
                     )}
                   </>
