@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useEffect } from 'react';
 import { useLang } from '../context.jsx';
 import OcrTool from './studio/OcrTool.jsx';
+import MetadataTool from './studio/MetadataTool.jsx';
 
 // Studio is a plain directory: short intro, then each category with its tools.
 const CATEGORIES = [
@@ -24,6 +25,16 @@ const CATEGORIES = [
     tools: [
       { key: 'ocr-image', icon: 'ti-photo-scan', titleKey: 'studio.ocrImageTitle', subKey: 'studio.ocrImageSub', to: '/studio?cat=ocr&tool=ocr-image' },
       { key: 'ocr-pdf', icon: 'ti-file-type-pdf', titleKey: 'studio.ocrPdfTitle', subKey: 'studio.ocrPdfSub', to: '/studio?cat=ocr&tool=ocr-pdf' },
+    ],
+  },
+  {
+    key: 'metadata',
+    icon: 'ti-tags',
+    titleKey: 'studio.catMetadata',
+    dropdowns: true,
+    tools: [
+      { key: 'metadata-deep-viewer', icon: 'ti-eye', titleKey: 'studio.metadataDeepTitle', subKey: 'studio.metadataDeepSub', to: '/studio?cat=metadata&tool=metadata-deep-viewer' },
+      { key: 'metadata-editor', icon: 'ti-edit', titleKey: 'studio.metadataEditorTitle', subKey: 'studio.metadataEditorSub', to: '/studio?cat=metadata&tool=metadata-editor' },
     ],
   },
   {
@@ -119,6 +130,9 @@ export default function Studio() {
   const ocrMode = cat === 'ocr' && (toolParam === 'ocr-image' || toolParam === 'ocr-pdf')
     ? (toolParam === 'ocr-pdf' ? 'pdf' : 'image')
     : null;
+  const metadataMode = cat === 'metadata' && (toolParam === 'metadata-deep-viewer' || toolParam === 'metadata-editor')
+    ? (toolParam === 'metadata-editor' ? 'editor' : 'viewer')
+    : null;
 
   return (
     <React.Fragment>
@@ -136,7 +150,38 @@ export default function Studio() {
 
           {category.dropdowns ? (
             <div className="d-flex flex-column gap-3">
-              {ocrMode ? (
+              {category.key === 'metadata' ? (
+                metadataMode ? (
+                  <div className="card">
+                    <div className="card-body p-3 p-md-4">
+                      <div className="d-flex flex-wrap gap-2 mb-4">
+                        <Link
+                          to="/studio?cat=metadata&tool=metadata-deep-viewer"
+                          className={`btn btn-sm ${metadataMode === 'viewer' ? 'btn-primary' : 'btn-outline-primary'}`}
+                        >
+                          <i className="ti ti-eye"></i> <span>{t('studio.metadataDeepTitle')}</span>
+                        </Link>
+                        <Link
+                          to="/studio?cat=metadata&tool=metadata-editor"
+                          className={`btn btn-sm ${metadataMode === 'editor' ? 'btn-primary' : 'btn-outline-primary'}`}
+                        >
+                          <i className="ti ti-edit"></i> <span>{t('studio.metadataEditorTitle')}</span>
+                        </Link>
+                      </div>
+                      <MetadataTool key={metadataMode} mode={metadataMode} />
+                    </div>
+                  </div>
+                ) : (
+                  category.tools.map((tool, idx) => (
+                    <OcrDropdown
+                      key={tool.key}
+                      tool={tool}
+                      t={t}
+                      defaultOpen={toolParam ? toolParam === tool.key : idx === 0}
+                    />
+                  ))
+                )
+              ) : ocrMode ? (
                 <div className="card">
                   <div className="card-body p-3 p-md-4">
                     <div className="d-flex flex-wrap gap-2 mb-4">

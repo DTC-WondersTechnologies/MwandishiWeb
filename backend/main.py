@@ -76,6 +76,7 @@ import encryption
 import container
 import filetypes
 import officecrypto
+import metadata
 import ocr
 import readiness
 
@@ -698,6 +699,75 @@ async def studio_encryption_info(file: UploadFile = File(...)):
         info.get("method"), info.get("needsPassword"),
     )
     return {"ok": True, **info}
+
+
+async def _read_metadata_upload(file: UploadFile) -> bytes:
+    limit = metadata.MAX_BYTES
+    data = await file.read(limit + 1)
+    if len(data) > limit:
+        raise HTTPException(413, "This file is larger than 25 MB.")
+    if not data:
+        raise HTTPException(400, "Empty file.")
+    return data
+
+
+@app.post("/api/studio/metadata/read")
+async def studio_metadata_read(
+    file: UploadFile = File(...),
+    last_modified: str = Form(""),
+):
+    data = await _read_metadata_upload(file)
+    name = (file.filename or "file").strip() or "file"
+    try:
+        stamp = float(last_modified) if last_modified else None
+    except ValueError:
+        stamp = None
+    try:
+        report = await run_in_threadpool(metadata.read_metadata, data, name, stamp)
+    except metadata.MetadataError as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=422)
+    except Exception:
+        log.exception("studio metadata read failed")
+        return JSONResponse({"ok": False, "error": "Could not read this file."}, status_code=500)
+    log.info("metadata read name=%s kind=%s fields=%d", name, report.get("kind"), len(report.get("fields", [])))
+    return {"ok": True, **report}
+
+
+@app.post("/api/studio/metadata/write")
+async def studio_metadata_write(
+    file: UploadFile = File(...),
+    updates: str = Form("{}"),
+    strip: bool = Form(False),
+):
+    data = await _read_metadata_upload(file)
+    name = (file.filename or "file").strip() or "file"
+    try:
+        parsed = json.loads(updates or "{}")
+        if not isinstance(parsed, dict):
+            raise ValueError("updates must be an object")
+    except Exception:
+        return JSONResponse({"ok": False, "error": "Invalid metadata updates."}, status_code=422)
+    try:
+        out, filename, mime = await run_in_threadpool(
+            metadata.write_metadata, data, name, parsed, strip
+        )
+    except metadata.MetadataError as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=422)
+    except Exception:
+        log.exception("studio metadata write failed")
+        return JSONResponse({"ok": False, "error": "Could not edit this file."}, status_code=500)
+    log.info("metadata write name=%s strip=%s keys=%d out=%d", name, strip, len(parsed), len(out))
+    stem, dot, ext = filename.rpartition(".")
+    if not dot:
+        stem, ext = filename, "bin"
+    return Response(
+        content=out,
+        media_type=mime,
+        headers={
+            "Content-Disposition": f'attachment; filename="{_ascii_filename(stem, ext)}"',
+            "Access-Control-Expose-Headers": "Content-Disposition",
+        },
+    )
 
 
 # ============================================================

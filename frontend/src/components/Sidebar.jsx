@@ -40,6 +40,11 @@ const OCR_TOOLS = [
   { to: '/studio?cat=ocr&tool=ocr-pdf', icon: 'ti-file-type-pdf', labelKey: 'studio.ocrPdfTitle', key: 'ocr-pdf', short: 'pdf' },
 ];
 
+const METADATA_TOOLS = [
+  { to: '/studio?cat=metadata&tool=metadata-deep-viewer', icon: 'ti-eye', labelKey: 'studio.metadataDeepTitle', key: 'metadata-deep-viewer', short: 'viewer' },
+  { to: '/studio?cat=metadata&tool=metadata-editor', icon: 'ti-edit', labelKey: 'studio.metadataEditorTitle', key: 'metadata-editor', short: 'editor' },
+];
+
 const ENCRYPTION_TOOLS = [
   { to: '/studio/encryption/encrypt', icon: 'ti-lock', labelKey: 'studio.encryptTitle', key: 'encrypt', short: 'encrypt' },
   { to: '/studio/encryption/decrypt', icon: 'ti-lock-open', labelKey: 'studio.decryptTitle', key: 'decrypt', short: 'decrypt' },
@@ -141,6 +146,25 @@ function OcrCategoryItem({ onNavigate, collapsed }) {
   );
 }
 
+function MetadataCategoryItem({ onNavigate, collapsed }) {
+  const { t } = useLang();
+  const location = useLocation();
+  const active = location.pathname === '/studio' && new URLSearchParams(location.search).get('cat') === 'metadata';
+  const activeTool = new URLSearchParams(location.search).get('tool');
+  const tools = METADATA_TOOLS.map((tool) => ({ ...tool, label: t(tool.labelKey) }));
+  return (
+    <CategoryGroup
+      icon="ti-tags"
+      label={t('studio.catMetadata')}
+      tools={tools}
+      active={active}
+      isToolActive={(tool) => active && activeTool === tool.key}
+      onNavigate={onNavigate}
+      collapsed={collapsed}
+    />
+  );
+}
+
 function EncryptionCategoryItem({ onNavigate, collapsed }) {
   const { t } = useLang();
   const location = useLocation();
@@ -204,6 +228,7 @@ export default function Sidebar({ collapsed, mobileShow, onNavigate, onOpenSoon,
           <li className="px-4 py-2"><small className="nav-text">{t('studio.category')}</small></li>
           <PdfCategoryItem collapsed={collapsed} onNavigate={onNavigate} />
           <OcrCategoryItem collapsed={collapsed} onNavigate={onNavigate} />
+          <MetadataCategoryItem collapsed={collapsed} onNavigate={onNavigate} />
           <EncryptionCategoryItem collapsed={collapsed} onNavigate={onNavigate} />
           <li className="mt-2 pt-2 border-top">
             <NavLink to="/" end onClick={onNavigate} className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
